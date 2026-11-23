@@ -1,8 +1,8 @@
 # BPNV Convenience Store
 
-Avalonia desktop prototype for sales and inventory management at **BPNV Convenience Store**.
+Avalonia desktop application for sales, inventory, cashier operations, reporting, and accounts receivable at **BPNV Convenience Store**. The desktop client uses the ASP.NET Core BPNV API with MariaDB as the authoritative operational database.
 
-## Resume Context
+## Current Features
 
 The Inventory > Import Excel workflow accepts the supported legacy workbook or the BPNV standard template. It provides section mappings and bulk defaults, performs local and backend validation, and imports suppliers, products, packages, and opening balances only after confirmation.
 
@@ -61,6 +61,29 @@ When the sidebar is collapsed, child icons are hidden. Selecting the Inventory i
 
 Batch Receive follows `Capture -> local parse -> backend validate -> preview -> confirm -> commit`. Scanner rows must contain supplier library, barcode, and positive whole-number quantity separated by true tabs; the raw capture remains available when validation or receipt fails.
 
+## Accounts Receivable
+
+The Accounts Receivable area includes:
+
+- **Customer Accounts**: automatically generated account numbers, editable customer details, active/inactive status, and any number of associated vehicles or equipment units.
+- **Add Account Charge**: one charge may combine catalog products, tracked fuel, and manual lines. Product prices, available Display stock, and current fuel prices are server-authoritative.
+- **Create SOA**: generates a Statement of Account for a selected customer and date range, with PDF and Excel export.
+- **Enter Payment**: records customer payments and allocates them to the oldest outstanding sources first.
+
+Selecting a customer opens a details dialog containing the customer record and all historical vehicle records. Inactive vehicles remain visible for audit history but cannot be selected for new charges.
+
+Catalog-product charge lines deduct Display stock atomically. Fuel and manual lines create debt without changing inventory. Unpaid voids restore catalog stock and perishable-lot allocations.
+
+Account charges receive a generated year-based reference such as `CCHG-2026-00001`. An external invoice, delivery receipt, or fuel-slip reference is optional; when omitted, the generated charge number is used.
+
+## Fuel Pricing And Numeric Precision
+
+- Fuel prices are maintained as append-only price history and entered/displayed with three decimal places.
+- Fuel and manual charge quantities support three decimal places.
+- Fuel and manual charge unit prices support three decimal places.
+- Product prices, payments, balances, and monetary totals use two decimal places.
+- Inventory, receiving, reorder, and catalog-product quantities are whole numbers.
+
 ## Product Entry
 
 Product catalog, registration, stock receiving, and New Sale use the authenticated MariaDB-backed API. The dedicated **Add Product** inventory page accepts:
@@ -100,7 +123,7 @@ Before each save, the previous document is copied to:
 %LOCALAPPDATA%\BNPV.Stockroom\store.json.bak
 ```
 
-The API database is authoritative for product registration, stock receipts, and sales. The JSON file remains temporarily in use by legacy Overview, Reports, Suppliers, and Stock Movements screens while those screens are migrated to API endpoints. Do not treat its product or sale data as synchronized with MariaDB.
+The API database is authoritative for product registration, stock receipts, sales, customer accounts, account charges, payments, statements, fuel pricing, and cashier operations. The JSON file remains temporarily in use by legacy screens while they are migrated to API endpoints. Do not treat its data as synchronized with MariaDB.
 
 ## Prototype Data
 
@@ -157,28 +180,41 @@ Default export names use `BPNV-store-report`.
 - .NET 10
 - Avalonia 12.1
 - CommunityToolkit.Mvvm
+- ASP.NET Core Web API
+- MariaDB with MySqlConnector
 - ClosedXML for Excel report export
 - QuestPDF for PDF export
-- `StoreState` is the shared application-lifetime state and business-operation service.
-- `StorePersistenceService` performs JSON loading, atomic replacement, and backup creation.
-- All stock mutations should go through `StoreState` so balances, movement history, persistence, and page refresh events stay consistent.
+- Views are built with code-only Avalonia controls; the project does not use AXAML view files.
+- `StoreApiClient` is the authenticated frontend boundary for authoritative API operations.
+- Backend repositories execute inventory and financial mutations transactionally.
+- `StoreState` and `StorePersistenceService` remain for legacy local workflows during migration.
 
 Important files:
 
-- `StoreData.cs`: products, suppliers, movements, sales, calculations, and store operations
-- `Services/StorePersistenceService.cs`: JSON persistence
-- `ViewModels/InventoryViewModel.cs`: inventory entry, filtering, and movement commands
-- `Views/InventoryView.axaml`: Products, Suppliers, and Stock Movements sections
+- `Services/StoreApiClient.cs`: authenticated API requests
+- `Services/StoreApiContracts.cs`: frontend API contracts and display models
 - `ViewModels/SalesViewModel.cs`: POS workflow
-- `Services/ReportExportService.cs`: PDF and Excel exports
-- `DashboardWindow.axaml`: sidebar and main navigation
+- `ViewModels/CustomerAccountsViewModel.cs`: customer and vehicle management
+- `ViewModels/CustomerAccountChargesViewModel.cs`: mixed account-charge workflow
+- `Services/ReportExportService.cs`: PDF and Excel report exports
+- `Views/DashboardWindow.cs`: sidebar and main navigation
 - `Assets/index.css`: theme tokens
 
 ## Run And Validate
 
-Run with hot reload:
+Start MariaDB and apply backend migrations in numerical order through `033_account_charge_catalog_lines.sql`.
+
+From the workspace, start the backend in the first terminal:
 
 ```powershell
+cd .\BPNV_Backend
+dotnet run --project .\BPNV.Api\BPNV.Api.csproj --launch-profile https
+```
+
+Start the frontend with hot reload in a second terminal:
+
+```powershell
+cd .\BPNV_Frontend
 dotnet watch --project .\AvaloniaApp.csproj
 ```
 
@@ -201,6 +237,7 @@ Using the legacy `dotnet test <project>` form may fail under the installed .NET 
 
 At the time this README was created:
 
-- Application Release build: 0 warnings, 0 errors
-- Test Release build: 0 warnings, 0 errors
-- Tests: 112 passed
+- Frontend Release build: 0 warnings, 0 errors
+- Frontend tests: 191 passed
+- Backend Release build: 0 warnings, 0 errors
+- Backend tests: 177 passed; 26 MariaDB-dependent tests skipped when the integration database was unavailable
