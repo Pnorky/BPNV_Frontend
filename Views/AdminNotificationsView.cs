@@ -17,7 +17,7 @@ public sealed class AdminNotificationsView : UserControl
 {
     public AdminNotificationsView()
     {
-        var loading = new ProgressBar { Height = 4, IsIndeterminate = true };
+        var loading = new Loader();
         loading.Bind(Visual.IsVisibleProperty, new Binding("IsLoading"));
 
         var error = new Border

@@ -24,6 +24,44 @@ public sealed class AuthenticationTests
     }
 
     [TestMethod]
+    public async Task RequiredPasswordChangeKeepsLoginGatedUntilPasswordIsUpdated()
+    {
+        const string currentPassword = "temporary-password";
+        var login = Tokens("access-1", "refresh-1", "Admin");
+        login = login with { User = login.User with { MustChangePassword = true } };
+        var (client, session) = CreateClient(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return JsonResponse(login);
+            Assert.AreEqual("/api/auth/change-password", request.RequestUri.AbsolutePath);
+            Assert.AreEqual("access-1", request.Headers.Authorization?.Parameter);
+            return JsonResponse(Tokens("access-2", "refresh-2", "Admin"));
+        });
+        var store = new StoreState(
+            new StorePersistenceService(Path.Combine(Path.GetTempPath(), $"bpnv-auth-{Guid.NewGuid():N}.json")),
+            seedPrototypeData: false);
+        var viewModel = new MainViewModel(store, client, new StoreApiClient(client), session)
+        {
+            Username = "admin",
+            Password = currentPassword
+        };
+
+        await viewModel.LoginCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(viewModel.RequiresPasswordChange);
+        Assert.IsFalse(viewModel.CanLogin);
+        Assert.AreEqual(currentPassword, viewModel.Password);
+        viewModel.NewPassword = viewModel.ConfirmPassword = "replacement-password";
+
+        await viewModel.ChangePasswordCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(viewModel.RequiresPasswordChange);
+        Assert.AreEqual("", viewModel.Password);
+        Assert.AreEqual("", viewModel.NewPassword);
+        Assert.AreEqual("", viewModel.ConfirmPassword);
+        Assert.AreEqual("access-2", session.AccessToken);
+    }
+
+    [TestMethod]
     public async Task UnauthorizedRequestRefreshesAndRetriesWithNewBearerToken()
     {
         var authorizedCalls = 0;
@@ -106,7 +144,7 @@ public sealed class AuthenticationTests
     [TestMethod]
     [DataRow("Cashier", "Dashboard,CashierShift,Sales,CashierSales,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,StatementOfAccount,CustomerPayment,EmployeeBalances,Reports")]
     [DataRow("Inventory", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,StatementOfAccount,EmployeeBalances,Reports,Employees,Categories")]
-    [DataRow("Admin", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,EmployeeBalances,Reports,AdminNotifications,CashierShiftManagement,CashierOperations,Employees,Categories,FuelPrices,Users")]
+    [DataRow("Admin", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices,EmployeeBalances,Reports,AdminNotifications,CashierShiftManagement,CashierOperations,Employees,Categories,FuelPrices,Users")]
     public async Task DashboardNavigationMatchesRole(string role, string expectedTags)
     {
         var (client, session) = CreateClient(_ => JsonResponse(Tokens("access", "refresh", role)));
@@ -131,7 +169,12 @@ public sealed class AuthenticationTests
             if (item.Tag == "InventoryDeliveryHistory") Assert.IsInstanceOfType<DeliveryHistoryViewModel>(viewModel.CurrentPage);
             if (item.Tag == "Employees") Assert.IsInstanceOfType<EmployeesViewModel>(viewModel.CurrentPage);
             if (item.Tag == "EmployeeBalances") Assert.IsInstanceOfType<EmployeeBalancesViewModel>(viewModel.CurrentPage);
-            if (item.Tag == "CustomerAccounts") Assert.IsInstanceOfType<CustomerAccountsViewModel>(viewModel.CurrentPage);
+            if (item.Tag == "CustomerAccounts")
+            {
+                var accounts = Assert.IsInstanceOfType<CustomerAccountsViewModel>(viewModel.CurrentPage);
+                Assert.AreEqual(role == "Admin", accounts.CanManageServicePolicy);
+            }
+            if (item.Tag == "OilServices") Assert.IsInstanceOfType<OilServicesViewModel>(viewModel.CurrentPage);
             if (item.Tag == "CustomerAccountCharges") Assert.IsInstanceOfType<CustomerAccountChargesViewModel>(viewModel.CurrentPage);
             if (item.Tag == "StatementOfAccount") Assert.IsInstanceOfType<StatementOfAccountViewModel>(viewModel.CurrentPage);
             if (item.Tag == "CustomerPayment")

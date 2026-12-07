@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
@@ -62,6 +63,16 @@ public sealed class CustomerAccountsView : UserControl
 
         var createCustomer = Card(CustomerForm());
 
+        var plateSearch = Text(nameof(CustomerAccountsViewModel.PlateSearch), "Exact plate or unit number", 50);
+        Avalonia.Automation.AutomationProperties.SetName(plateSearch, "Plate or unit number to search");
+        var findCustomer = Button("Search by plate / unit", nameof(CustomerAccountsViewModel.LoadCommand));
+        findCustomer.VerticalAlignment = VerticalAlignment.Center;
+        var plateLookup = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8,
+            Children = { plateSearch, At(findCustomer, column: 1) }
+        };
+
         var customerList = Card(new StackPanel
         {
             Spacing = 10,
@@ -69,6 +80,7 @@ public sealed class CustomerAccountsView : UserControl
             {
                 Heading("Customer accounts"),
                 Muted("Select a row once to open that customer's details and plate / unit numbers."),
+                plateLookup,
                 customerTable
             }
         });
@@ -88,7 +100,7 @@ public sealed class CustomerAccountsView : UserControl
         var title = Bound(nameof(CustomerAccountsViewModel.CustomerFormTitle), 18, true);
         var status = MutedBound(nameof(CustomerAccountsViewModel.SelectedCustomerStatus));
         status.IsVisible = showStatus;
-        var account = Text(nameof(CustomerAccountsViewModel.AccountNumberDisplay), "Loading...", 30, BindingMode.OneWay);
+        var account = Text(nameof(CustomerAccountsViewModel.AccountNumberDisplay), "Auto-generated account number", 30, BindingMode.OneWay);
         account.IsReadOnly = true;
         var name = Text(nameof(CustomerAccountsViewModel.CustomerName), "Business or account name", 200);
         var address = Text(nameof(CustomerAccountsViewModel.BillingAddress), "Optional billing address", 500);
@@ -126,7 +138,63 @@ public sealed class CustomerAccountsView : UserControl
             Children = { At(actionButtons, column: 1) }
         };
         actions.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.CanManageCustomers)));
-        return new StackPanel { Spacing = 10, Children = { title, status, fields, actions } };
+        var form = new StackPanel { Spacing = 10, Children = { title, status, fields } };
+        if (showStatus) form.Children.Add(ServicePolicy());
+        form.Children.Add(actions);
+        return form;
+    }
+
+    private static Control ServicePolicy()
+    {
+        var type = new ComboBox { ItemsSource = Enum.GetValues<ApiOilServiceDiscountType>(), Classes = { "form-select" } };
+        type.ItemTemplate = new FuncDataTemplate<ApiOilServiceDiscountType>((value, _) =>
+            new TextBlock { Text = value == ApiOilServiceDiscountType.Percentage ? "Percentage" : "Fixed peso amount" }, true);
+        type.Bind(ComboBox.SelectedItemProperty, new Binding(nameof(CustomerAccountsViewModel.ServiceDiscountType)) { Mode = BindingMode.TwoWay });
+        var scope = new ComboBox { ItemsSource = Enum.GetValues<ApiOilServiceDiscountScope>(), Classes = { "form-select" } };
+        scope.ItemTemplate = new FuncDataTemplate<ApiOilServiceDiscountScope>((value, _) =>
+            new TextBlock { Text = value == ApiOilServiceDiscountScope.ServiceOnly ? "Service only" : "Service + products" }, true);
+        scope.Bind(ComboBox.SelectedItemProperty, new Binding(nameof(CustomerAccountsViewModel.ServiceDiscountScope)) { Mode = BindingMode.TwoWay });
+        var value = new NumberField { Minimum = 0, Maximum = 999999999999999.999m, FormatString = "0.000" };
+        value.Bind(NumberField.ValueProperty, new Binding(nameof(CustomerAccountsViewModel.ServiceDiscountValue)) { Mode = BindingMode.TwoWay });
+        Avalonia.Automation.AutomationProperties.SetName(type, "Default discount type");
+        Avalonia.Automation.AutomationProperties.SetName(scope, "Default discount scope");
+        Avalonia.Automation.AutomationProperties.SetName(value, "Default discount value");
+        var reason = Text(nameof(CustomerAccountsViewModel.ServiceDiscountReason), "Required reason", 500);
+        Avalonia.Automation.AutomationProperties.SetName(reason, "Default discount reason");
+
+        var discountFields = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*,2*"), ColumnSpacing = 10,
+            Children =
+            {
+                Field("TYPE", type), At(Field("SCOPE", scope), column: 1), At(Field("VALUE", value), column: 2),
+                At(Field("REASON", reason), column: 3)
+            }
+        };
+        discountFields.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.HasDefaultServiceDiscount)));
+        var panel = new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                new Separator(), Heading("Oil Service policy"),
+                Muted("A customer account does not automatically qualify for purchase-order billing."),
+                PolicyCheck("Allow purchase-order billing for Oil Services", nameof(CustomerAccountsViewModel.AllowPurchaseOrders)),
+                PolicyCheck("Waive Change Oil labor (Transmission Dialysis fee still applies)", nameof(CustomerAccountsViewModel.FreeChangeOilLabor)),
+                PolicyCheck("Use a default service discount", nameof(CustomerAccountsViewModel.HasDefaultServiceDiscount)),
+                discountFields
+            }
+        };
+        panel.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.CanManageServicePolicy)));
+        panel.Bind(IsEnabledProperty, new Binding("!IsBusy"));
+        return panel;
+    }
+
+    private static CheckBox PolicyCheck(string label, string property)
+    {
+        var control = new CheckBox { Content = label };
+        control.Bind(ToggleButton.IsCheckedProperty, new Binding(property) { Mode = BindingMode.TwoWay });
+        return control;
     }
 
     private static Control VehicleSection()

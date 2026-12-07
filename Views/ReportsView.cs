@@ -180,6 +180,7 @@ public class ReportsView : UserControl
             MinHeight = 300, MinTableWidth = 1350, IsSelectable = false
         };
         Bind(daily, PagedTable.ItemsSourceProperty, "SalesAccountability.Days");
+        Bind(daily, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         daily.Columns.Add(PagedTableColumn.Create<SalesAccountabilityDayResponse, string>("DATE", item => item.DateDisplay, new GridLength(1, GridUnitType.Star)));
         daily.Columns.Add(PagedTableColumn.Create<SalesAccountabilityDayResponse, string>("TOTAL SALES", item => Money(item.TotalSales), new GridLength(0.9, GridUnitType.Star)));
         daily.Columns.Add(PagedTableColumn.Create<SalesAccountabilityDayResponse, string>("CASH", item => Money(item.CashSales), new GridLength(0.8, GridUnitType.Star)));
@@ -245,6 +246,7 @@ public class ReportsView : UserControl
             ("EMPLOYEES", "EmployeesRepresented")));
         var table = new PagedTable { ItemName = "purchase line", ItemNamePlural = "purchase lines", PageSize = 12, MinHeight = 0, MinTableWidth = 1450, IsSelectable = false };
         Bind(table, PagedTable.ItemsSourceProperty, "EmployeePurchaseLines");
+        Bind(table, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         table.Columns.Add(PagedTableColumn.Create<EmployeePurchaseLineResponse, string>("DATE & TIME", item => item.SoldAtDisplay, new GridLength(220)));
         table.Columns.Add(PagedTableColumn.Create<EmployeePurchaseLineResponse, string>("SALE", item => item.SaleNumber, new GridLength(170)));
         table.Columns.Add(PagedTableColumn.Create<EmployeePurchaseLineResponse, string>("EMPLOYEE", item => item.EmployeeDisplay, new GridLength(260)));
@@ -339,6 +341,7 @@ public class ReportsView : UserControl
             IsSelectable = false
         };
         Bind(table, PagedTable.ItemsSourceProperty, "InventoryItems");
+        Bind(table, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         var product = PagedTableColumn.Create<InventoryReportProductResponse, string>("PRODUCT", item => item.Name, new GridLength(1.6, GridUnitType.Star));
         product.CellTemplate = new FuncDataTemplate<InventoryReportProductResponse>((_, _) =>
             new StackPanel { Children = { SemiBold("Name"), Muted(path: "Sku", fontSize: 10) } }, true);
@@ -380,6 +383,7 @@ public class ReportsView : UserControl
 
         var table = new PagedTable { ItemName = "cashier session", ItemNamePlural = "cashier sessions", PageSize = 12, MinHeight = 0, MinTableWidth = 2200, IsSelectable = false };
         Bind(table, PagedTable.ItemsSourceProperty, "Snapshot.CashierShifts.Sessions");
+        Bind(table, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         table.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>("DATE", row => row.BusinessDate.ToString("MMMM d, yyyy"), new GridLength(2.0, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>("CASHIER", row => row.CashierName, new GridLength(1.3, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>("SHIFT", row => row.ShiftName, new GridLength(1.1, GridUnitType.Star)));

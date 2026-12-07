@@ -280,7 +280,7 @@ public sealed class AdminCashierOperationsView : UserControl
             Spacing = 8,
             Children =
             {
-                new ProgressBar { Width = 80, Height = 4, IsIndeterminate = true },
+                new Loader { Width = 80 },
                 Muted("Loading work period details...")
             }
         };
@@ -590,6 +590,7 @@ public sealed class AdminCashierOperationsView : UserControl
             IsSelectable = false
         };
         rows.Bind(PagedTable.ItemsSourceProperty, new Binding("Report.Sessions"));
+        rows.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(AdminCashierOperationsViewModel.IsLoading)));
         rows.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>(
             "DATE / SHIFT", row => $"{row.BusinessDate:MMM d, yyyy} | {row.ShiftName}", new GridLength(1.5, GridUnitType.Star)));
         rows.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>(
@@ -671,6 +672,7 @@ public sealed class AdminCashierOperationsView : UserControl
             IsSelectable = true, MinHeight = 360, MinTableWidth = 1050
         };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding("TransactionSales"));
+        table.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(AdminCashierOperationsViewModel.IsLoading)));
         table.Bind(PagedTable.SelectedItemProperty, new Binding("SelectedTransaction") { Mode = BindingMode.TwoWay });
         table.PropertyChanged += async (_, change) =>
         {

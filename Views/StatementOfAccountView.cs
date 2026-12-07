@@ -4,6 +4,7 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using AvaloniaApp.Services;
+using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.UI;
 
 namespace AvaloniaApp.Views;
@@ -31,6 +32,7 @@ public sealed class StatementOfAccountView : UserControl
 
         var table = new PagedTable { ItemName = "charge line", ItemNamePlural = "charge lines", PageSize = 10, MinTableWidth = 1050 };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding("Statement.Charges"));
+        table.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(StatementOfAccountViewModel.IsBusy)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("DATE", item => StoreDateTime.ToStoreTimeFromUtc(item.ChargedAtUtc).ToString("MMMM d, yyyy"), Star(1.4)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("PARTICULAR", item => item.Particular, Star(1.8)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("INVOICE / REF", item => item.InvoiceOrReference, Star(1.4)));

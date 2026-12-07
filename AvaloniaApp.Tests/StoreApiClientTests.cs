@@ -28,6 +28,202 @@ public sealed class StoreApiClientTests
     }
 
     [TestMethod]
+    public async Task OilServiceRatesStartAtVersionZeroAndKeepTheDraftOnConflict()
+    {
+        var rates = new OilServiceSettingsResponse(500, 250, 1500, 3, Guid.NewGuid(), DateTime.UtcNow);
+        var writes = new List<SaveOilServiceSettingsRequest>();
+        var configured = false;
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            Assert.AreEqual("/api/oil-services/settings", request.RequestUri.AbsolutePath);
+            if (request.Method == HttpMethod.Put)
+            {
+                var body = request.Content!.ReadFromJsonAsync<SaveOilServiceSettingsRequest>().GetAwaiter().GetResult()!;
+                writes.Add(body);
+                if (body.ExpectedVersion == 0)
+                {
+                    configured = true;
+                    return Json(rates);
+                }
+                return new HttpResponseMessage(HttpStatusCode.Conflict);
+            }
+            if (configured) return Json(rates);
+            return new HttpResponseMessage(HttpStatusCode.NotFound)
+            {
+                Content = JsonContent.Create(new ApiProblemDetails(null, "Oil Service rates not configured", 404, null, null, null))
+            };
+        });
+        await auth.LoginAsync("admin", "password");
+        var viewModel = new OilServicesViewModel(new StoreApiClient(auth), new TestNotificationService())
+        {
+            CustomerSuppliedLaborPrice = 500, StoreProductLaborPrice = 501, TransmissionDialysisPrice = 1500
+        };
+
+        Assert.IsFalse(viewModel.TryPrepareSave(out _));
+        viewModel.StoreProductLaborPrice = 250;
+        Assert.IsTrue(viewModel.TryPrepareSave(out var initial));
+        await viewModel.SaveAsync(initial);
+        Assert.AreEqual(0UL, writes.Single().ExpectedVersion);
+        viewModel.TransmissionDialysisPrice = 1600;
+        Assert.IsTrue(viewModel.TryPrepareSave(out var edit));
+        await viewModel.SaveAsync(edit);
+        Assert.AreEqual(3UL, writes[1].ExpectedVersion);
+        Assert.AreEqual(1600m, viewModel.TransmissionDialysisPrice);
+        Assert.IsFalse(viewModel.CanEditRates);
+
+        await viewModel.LoadCommand.ExecuteAsync(null);
+        Assert.AreEqual(1500m, viewModel.TransmissionDialysisPrice);
+        Assert.IsTrue(viewModel.CanEditRates);
+    }
+
+    [TestMethod]
+    public async Task OilServiceRatesExposeSeparateLoadingAndSavingStates()
+    {
+        var rates = new OilServiceSettingsResponse(500, 250, 1500, 1, Guid.NewGuid(), DateTime.UtcNow);
+        var loadResponse = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var saveResponse = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayReload = false;
+        var handler = new AsyncStubHttpMessageHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login"))
+                return Task.FromResult(Json(Tokens("access", "refresh")));
+            if (request.Method == HttpMethod.Put) return saveResponse.Task;
+            return delayReload ? loadResponse.Task : Task.FromResult(Json(rates));
+        });
+        var auth = new AuthApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://test/") }, new AuthSession());
+        await auth.LoginAsync("user", "password");
+        var viewModel = new OilServicesViewModel(new StoreApiClient(auth), new TestNotificationService());
+
+        delayReload = true;
+        var reload = viewModel.LoadCommand.ExecuteAsync(null);
+        Assert.IsTrue(viewModel.IsLoadingRates);
+        Assert.IsFalse(viewModel.IsSavingRates);
+        Assert.IsFalse(viewModel.CanEditRates);
+        loadResponse.SetResult(Json(rates));
+        await reload;
+
+        Assert.IsTrue(viewModel.TryPrepareSave(out var request));
+        var save = viewModel.SaveAsync(request);
+        Assert.IsFalse(viewModel.IsLoadingRates);
+        Assert.IsTrue(viewModel.IsSavingRates);
+        Assert.IsFalse(viewModel.CanEditRates);
+        saveResponse.SetResult(Json(rates with { Version = 2 }));
+        await save;
+
+        Assert.IsFalse(viewModel.IsBusy);
+        Assert.IsTrue(viewModel.CanEditRates);
+    }
+
+    [TestMethod]
+    public async Task CustomerPlateLookupAndDefaultDiscountUseBackendContracts()
+    {
+        var customerId = Guid.NewGuid();
+        Uri? lookup = null;
+        string? body = null;
+        var customer = new CustomerResponse(customerId, "ACCT-007", "Customer", null, null, null, null, true, 4,
+            0, null, true, true, new(ApiOilServiceDiscountType.FixedAmount, ApiOilServiceDiscountScope.ServiceAndProducts, 15m, "Approved"));
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            if (request.Method == HttpMethod.Get)
+            {
+                lookup = request.RequestUri;
+                return Json(new CustomerPageResponse([customer], 1, 100, 1));
+            }
+            Assert.AreEqual($"/api/customers/{customerId}", request.RequestUri.AbsolutePath);
+            body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json(customer);
+        });
+        await auth.LoginAsync("admin", "password");
+        var client = new StoreApiClient(auth);
+
+        var found = await client.GetCustomersAsync(plateOrUnit: "TJN 800");
+        StringAssert.Contains(lookup!.Query, "plateOrUnit=TJN%20800");
+        Assert.AreEqual(customer.DefaultServiceDiscount, found.Items.Single().DefaultServiceDiscount);
+
+        await client.UpdateCustomerAsync(customerId, new(customer.AccountNumber, customer.Name, null, null, null, null,
+            customer.Version, DefaultServiceDiscount: customer.DefaultServiceDiscount));
+        StringAssert.Contains(body!, "\"type\":\"FixedAmount\"");
+        StringAssert.Contains(body!, "\"scope\":\"ServiceAndProducts\"");
+        await client.UpdateCustomerAsync(customerId, new(customer.AccountNumber, customer.Name, null, null, null, null,
+            customer.Version, AllowPurchaseOrders: false, ClearDefaultServiceDiscount: true));
+        StringAssert.Contains(body!, "\"allowPurchaseOrders\":false");
+        StringAssert.Contains(body!, "\"clearDefaultServiceDiscount\":true");
+    }
+
+    [TestMethod]
+    public async Task CustomerAccountsLeavesLoadingStateOnFailureAndRecoversOnRetry()
+    {
+        var failLoad = true;
+        var (auth, _) = Client(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/api/auth/login" => Json(Tokens("access", "refresh")),
+            "/api/customers" when failLoad => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            "/api/customers" => Json(new CustomerPageResponse([], 1, 100, 0)),
+            "/api/customers/next-account-number" => Json(new NextCustomerAccountNumberResponse("ACCT-001")),
+            _ => throw new InvalidOperationException($"Unexpected request: {request.RequestUri}")
+        });
+        await auth.LoginAsync("user", "password");
+        var viewModel = new CustomerAccountsViewModel(new StoreApiClient(auth), new TestNotificationService());
+
+        Assert.IsFalse(viewModel.IsBusy);
+        Assert.IsNotNull(viewModel.ErrorMessage);
+        Assert.AreEqual("Customer accounts could not be loaded.", viewModel.StatusMessage);
+        Assert.AreEqual("Assigned when saved", viewModel.AccountNumberDisplay);
+
+        failLoad = false;
+        await viewModel.LoadAsync();
+
+        Assert.IsNull(viewModel.ErrorMessage);
+        Assert.AreEqual("Loaded 0 customer accounts.", viewModel.StatusMessage);
+        Assert.AreEqual("ACCT-001", viewModel.AccountNumberDisplay);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CustomerEditorOnlySendsPolicyChangesForAdmin(bool isAdmin)
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-008", "Customer", null, null, null, null, true, 6,
+            0, null, true, true, new(ApiOilServiceDiscountType.Percentage, ApiOilServiceDiscountScope.ServiceOnly, 10m, "Approved"));
+        SaveCustomerRequest? saved = null;
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            if (request.Method == HttpMethod.Put)
+            {
+                saved = request.Content!.ReadFromJsonAsync<SaveCustomerRequest>().GetAwaiter().GetResult();
+                return Json(customer);
+            }
+            return request.RequestUri.AbsolutePath switch
+            {
+                "/api/customers" => Json(new CustomerPageResponse([customer], 1, 100, 1)),
+                "/api/customers/next-account-number" => Json(new NextCustomerAccountNumberResponse("ACCT-009")),
+                _ => Json(Array.Empty<CustomerVehicleResponse>())
+            };
+        });
+        await auth.LoginAsync("user", "password");
+        var viewModel = new CustomerAccountsViewModel(new StoreApiClient(auth), new TestNotificationService(),
+            canManageCustomers: true, canManageServicePolicy: isAdmin);
+        viewModel.SelectedCustomer = viewModel.Customers.Single();
+        Assert.IsTrue(viewModel.HasDefaultServiceDiscount);
+        Assert.AreEqual(10m, viewModel.ServiceDiscountValue);
+
+        viewModel.CustomerName = "Updated customer";
+        viewModel.AllowPurchaseOrders = false;
+        viewModel.HasDefaultServiceDiscount = false;
+        await viewModel.SaveCustomerCommand.ExecuteAsync(null);
+
+        Assert.IsNotNull(saved);
+        Assert.AreEqual("Updated customer", saved.Name);
+        Assert.AreEqual(isAdmin, saved.ClearDefaultServiceDiscount);
+        Assert.AreEqual(isAdmin ? false : (bool?)null, saved.AllowPurchaseOrders);
+        Assert.IsNull(saved.FreeChangeOilLabor);
+        Assert.IsNull(saved.DefaultServiceDiscount);
+    }
+
+    [TestMethod]
     public async Task CustomerAndVehicleManagementUseNestedRoutes()
     {
         var customerId = Guid.NewGuid();

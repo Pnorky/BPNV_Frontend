@@ -19,6 +19,7 @@ public sealed class PageTopBar : UserControl
 
     private readonly StackPanel _filters;
     private readonly StackPanel _actions;
+    private readonly Border _loadingHost;
 
     public event EventHandler<string>? NavigationRequested;
 
@@ -175,7 +176,8 @@ public sealed class PageTopBar : UserControl
         };
         border.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Card"));
         border.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("Border"));
-        Content = border;
+        _loadingHost = new Border { VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
+        Content = new Grid { Children = { border, _loadingHost } };
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -188,7 +190,15 @@ public sealed class PageTopBar : UserControl
     {
         _filters.Children.Clear();
         _actions.Children.Clear();
+        _loadingHost.Child = null;
         if (Page is null) return;
+
+        if (LoadingPath(Page) is { } loadingPath)
+        {
+            var loader = new Loader { DataContext = Page };
+            loader.Bind(IsVisibleProperty, new Binding(loadingPath));
+            _loadingHost.Child = loader;
+        }
 
         foreach (var control in CreateActions(Page))
         {
@@ -197,6 +207,20 @@ public sealed class PageTopBar : UserControl
             host.Children.Add(control);
         }
     }
+
+    private static string? LoadingPath(object page) => page switch
+    {
+        DashboardPageViewModel or CashierSalesViewModel or DeliveryHistoryViewModel or ReportsViewModel =>
+            nameof(DashboardPageViewModel.IsLoading),
+        ProductCatalogViewModel or AddProductViewModel or StockReceivingViewModel or BatchReceivingViewModel or
+        ExcelInventoryImportViewModel or SuppliersViewModel or ApiStockMovementsViewModel or SalesViewModel or
+        CustomerAccountsViewModel or CustomerAccountChargesViewModel or CustomerPaymentViewModel or
+        StatementOfAccountViewModel or EmployeesViewModel or EmployeeBalancesViewModel or CategoriesViewModel or
+        FuelPricesViewModel or UsersViewModel or CashierShiftManagementViewModel => nameof(ProductCatalogViewModel.IsBusy),
+        CashierShiftViewModel => $"{nameof(CashierShiftViewModel.Shift)}.{nameof(CashierShiftState.IsLoading)}",
+        AdminCashierOperationsViewModel => nameof(AdminCashierOperationsViewModel.IsWorking),
+        _ => null
+    };
 
     private IEnumerable<Control> CreateActions(object page)
     {

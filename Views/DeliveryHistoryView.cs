@@ -148,7 +148,7 @@ public sealed class DeliveryHistoryView : UserControl
             Spacing = 10,
             Children =
             {
-                new ProgressBar { Width = 30, Height = 4, IsIndeterminate = true },
+                new Loader { Width = 30 },
                 new TextBlock { Text = "Loading delivery details..." }
             }
         };

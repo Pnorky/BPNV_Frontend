@@ -12,7 +12,7 @@ public class SkeletonBox : Border
     public SkeletonBox()
     {
         CornerRadius = new CornerRadius(4);
-        Background = AppTheme.Brush("Secondary", Brushes.LightGray, ActualThemeVariant);
+        Background = AppTheme.Brush("Border", Brushes.LightGray, ActualThemeVariant);
         Opacity = 0.55;
         Styles.Add(new Style(selector => selector.OfType<SkeletonBox>())
         {
@@ -31,12 +31,14 @@ public class SkeletonBox : Border
                 }
             }
         });
-        ActualThemeVariantChanged += (_, _) => Background = AppTheme.Brush("Secondary", Brushes.LightGray, ActualThemeVariant);
+        ActualThemeVariantChanged += (_, _) => Background = AppTheme.Brush("Border", Brushes.LightGray, ActualThemeVariant);
     }
 }
 
 public sealed class SkeletonText : SkeletonBox
 {
+    protected override Type StyleKeyOverride => typeof(SkeletonBox);
+
     public SkeletonText()
     {
         Height = 12;

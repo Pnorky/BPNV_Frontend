@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using AvaloniaApp.Converters;
+using AvaloniaApp.Views.UI;
 using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views.Controls;
@@ -20,27 +21,16 @@ public class TableState : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         }, LucideIcon.KindProperty, "StateIcon", new StringToIconConverter());
-        Views.ViewCode.Bind(icon, IsVisibleProperty, "ShowStateIcon");
         Views.ViewCode.Resource(icon, ForegroundProperty, "Primary");
-        var progress = Views.ViewCode.Bind(new ProgressBar
-        {
-            Width = 30,
-            Height = 4,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsIndeterminate = true
-        }, IsVisibleProperty, "IsLoading");
-        var iconGrid = new Grid();
-        iconGrid.Children.Add(icon);
-        iconGrid.Children.Add(progress);
         var iconBorder = Views.ViewCode.Resource(new Border
         {
             Width = 56,
             Height = 56,
             CornerRadius = new CornerRadius(28),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Child = iconGrid
+            Child = icon
         }, Border.BackgroundProperty, "Secondary");
+        Views.ViewCode.Bind(iconBorder, IsVisibleProperty, "ShowStateIcon");
 
         var state = new StackPanel
         {
@@ -64,6 +54,7 @@ public class TableState : UserControl
             TextAlignment = Avalonia.Media.TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center
         }, TextBlock.TextProperty, "StateMessage"), TextBlock.ForegroundProperty, "MutedForeground"));
+        state.Children.Add(Views.ViewCode.Bind(new SkeletonRows(), IsVisibleProperty, "IsLoading"));
         var action = Views.ViewCode.Bind(Views.ViewCode.Bind(new Button
         {
             HorizontalAlignment = HorizontalAlignment.Center,

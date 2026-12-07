@@ -789,6 +789,9 @@ public partial class CashierShiftManagementViewModel : ObservableObject
         Definitions = new ShiftDefinitionsViewModel(api, notifications);
         Schedules = new ShiftSchedulesViewModel(api, notifications);
         Replacements = new ShiftReplacementsViewModel(api, notifications);
+        Definitions.PropertyChanged += (_, change) => NotifyBusyChanged(change.PropertyName);
+        Schedules.PropertyChanged += (_, change) => NotifyBusyChanged(change.PropertyName);
+        Replacements.PropertyChanged += (_, change) => NotifyBusyChanged(change.PropertyName);
         _ = LoadAsync();
     }
 
@@ -798,6 +801,11 @@ public partial class CashierShiftManagementViewModel : ObservableObject
     [ObservableProperty] private int _selectedTabIndex;
 
     public bool IsBusy => Definitions.IsBusy || Schedules.IsBusy || Replacements.IsBusy;
+
+    private void NotifyBusyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(IsBusy)) OnPropertyChanged(nameof(IsBusy));
+    }
 
     [RelayCommand]
     public async Task LoadAsync() => await Task.WhenAll(

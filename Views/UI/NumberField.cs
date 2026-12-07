@@ -54,6 +54,8 @@ public sealed class NumberField : Border
             VerticalContentAlignment = VerticalAlignment.Center,
             TextAlignment = TextAlignment.Left
         };
+        _input.Bind(Avalonia.Automation.AutomationProperties.NameProperty,
+            this.GetObservable(Avalonia.Automation.AutomationProperties.NameProperty));
         _input.Classes.Add("number-field-input");
         _input.TextInput += OnTextInput;
         _input.PropertyChanged += OnInputPropertyChanged;

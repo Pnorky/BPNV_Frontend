@@ -61,8 +61,9 @@ public class SalesView : UserControl
         var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         list.Bind(ItemsControl.ItemsSourceProperty, new Binding("FilteredProducts"));
         list.ItemTemplate = new FuncDataTemplate<PosProductResponse>((_, _) => ProductRow(), true);
-        Grid.SetRow(list, 1);
-        return new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 12, Children = { search, list } };
+        var rows = SkeletonRows.Wrap(list, nameof(SalesViewModel.IsCatalogLoading));
+        Grid.SetRow(rows, 1);
+        return new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 12, Children = { search, rows } };
     }
 
     private static Control ProductRow()

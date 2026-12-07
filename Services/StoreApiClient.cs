@@ -160,10 +160,18 @@ public sealed class StoreApiClient(AuthApiClient authClient)
     public Task<EmployeeDebtPaymentResponse> CreateEmployeeDebtPaymentAsync(Guid employeeId, CreateEmployeeDebtPaymentRequest request, CancellationToken cancellationToken = default) =>
         SendJsonAsync<EmployeeDebtPaymentResponse, CreateEmployeeDebtPaymentRequest>(HttpMethod.Post, $"api/employee-balances/{employeeId}/payments", request, cancellationToken);
 
+    public Task<OilServiceSettingsResponse> GetOilServiceSettingsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<OilServiceSettingsResponse>(() => new HttpRequestMessage(HttpMethod.Get, "api/oil-services/settings"), cancellationToken);
+
+    public Task<OilServiceSettingsResponse> SaveOilServiceSettingsAsync(SaveOilServiceSettingsRequest request,
+        CancellationToken cancellationToken = default) =>
+        SendJsonAsync<OilServiceSettingsResponse, SaveOilServiceSettingsRequest>(
+            HttpMethod.Put, "api/oil-services/settings", request, cancellationToken);
+
     public Task<CustomerPageResponse> GetCustomersAsync(string? search = null, bool includeInactive = false,
-        int page = 1, int pageSize = 100, CancellationToken cancellationToken = default) =>
+        int page = 1, int pageSize = 100, CancellationToken cancellationToken = default, string? plateOrUnit = null) =>
         SendAsync<CustomerPageResponse>(() => new HttpRequestMessage(HttpMethod.Get, WithQuery("api/customers",
-            ("search", search), ("includeInactive", includeInactive ? "true" : "false"),
+            ("search", search), ("plateOrUnit", plateOrUnit), ("includeInactive", includeInactive ? "true" : "false"),
             ("page", page.ToString(CultureInfo.InvariantCulture)), ("pageSize", pageSize.ToString(CultureInfo.InvariantCulture)))), cancellationToken);
 
     public Task<NextCustomerAccountNumberResponse> GetNextCustomerAccountNumberAsync(CancellationToken cancellationToken = default) =>

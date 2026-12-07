@@ -39,6 +39,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task LoginAsync()
     {
+        if (!CanLogin) return;
         ClearStatus();
         _session.Clear();
         if (string.IsNullOrWhiteSpace(Username) || string.IsNullOrEmpty(Password))
@@ -50,6 +51,9 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var user = await _authClient.LoginAsync(Username, Password);
+            RequiresPasswordChange = user.MustChangePassword;
+            if (RequiresPasswordChange) return;
+
             Password = "";
             OpenDashboard();
         }
@@ -70,6 +74,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ChangePasswordAsync()
     {
+        if (!RequiresPasswordChange || CancelPasswordChangeCommand.IsRunning) return;
         ClearStatus();
         if (NewPassword.Length < 12)
         {
@@ -115,6 +120,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task CancelPasswordChangeAsync()
     {
+        if (!RequiresPasswordChange || ChangePasswordCommand.IsRunning) return;
         try
         {
             await _authClient.LogoutAsync();

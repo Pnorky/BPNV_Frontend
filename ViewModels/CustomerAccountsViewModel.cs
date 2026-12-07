@@ -15,6 +15,7 @@ public partial class CustomerAccountsViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<CustomerVehicleResponse> _vehicles = [];
     [ObservableProperty] private CustomerVehicleResponse? _selectedVehicle;
     [ObservableProperty] private string _searchText = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFiltered))] private string _plateSearch = "";
     [ObservableProperty] private string _accountNumber = "";
     [ObservableProperty] private string _customerName = "";
     [ObservableProperty] private string _billingAddress = "";
@@ -29,11 +30,19 @@ public partial class CustomerAccountsViewModel : ObservableObject
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _vehicleError;
     [ObservableProperty] private string _nextAccountNumber = "Loading...";
+    [ObservableProperty] private bool _allowPurchaseOrders;
+    [ObservableProperty] private bool _freeChangeOilLabor;
+    [ObservableProperty] private bool _hasDefaultServiceDiscount;
+    [ObservableProperty] private ApiOilServiceDiscountType _serviceDiscountType;
+    [ObservableProperty] private ApiOilServiceDiscountScope _serviceDiscountScope;
+    [ObservableProperty] private decimal _serviceDiscountValue;
+    [ObservableProperty] private string _serviceDiscountReason = "";
 
-    public bool IsFiltered => !string.IsNullOrWhiteSpace(SearchText);
+    public bool IsFiltered => !string.IsNullOrWhiteSpace(SearchText) || !string.IsNullOrWhiteSpace(PlateSearch);
     public bool HasSelectedCustomer => SelectedCustomer is not null;
     public bool HasSelectedVehicle => SelectedVehicle is not null;
     public bool CanManageCustomers { get; }
+    public bool CanManageServicePolicy { get; }
     public bool CanSaveCustomer => CanManageCustomers && !IsBusy &&
         !string.IsNullOrWhiteSpace(CustomerName) &&
         (SelectedCustomer is null || !string.IsNullOrWhiteSpace(AccountNumber));
@@ -48,11 +57,13 @@ public partial class CustomerAccountsViewModel : ObservableObject
     public string VehicleSaveText => SelectedVehicle is null ? "Add vehicle" : "Save vehicle";
     public string SelectedCustomerStatus => SelectedCustomer?.Status ?? "Select a customer row to view its details and vehicles.";
 
-    public CustomerAccountsViewModel(StoreApiClient api, INotificationService notifications, bool canManageCustomers = true)
+    public CustomerAccountsViewModel(StoreApiClient api, INotificationService notifications, bool canManageCustomers = true,
+        bool canManageServicePolicy = false)
     {
         _api = api;
         _notifications = notifications;
         CanManageCustomers = canManageCustomers;
+        CanManageServicePolicy = canManageCustomers && canManageServicePolicy;
         _ = LoadAsync();
     }
 
@@ -64,6 +75,7 @@ public partial class CustomerAccountsViewModel : ObservableObject
 
     partial void OnSelectedCustomerChanged(CustomerResponse? value)
     {
+        ResetServicePolicy(value);
         SelectedVehicle = null;
         Vehicles = [];
         VehicleError = null;
@@ -106,10 +118,12 @@ public partial class CustomerAccountsViewModel : ObservableObject
         if (IsBusy) return;
         IsBusy = true;
         ErrorMessage = null;
+        StatusMessage = "Loading customer accounts...";
         try
         {
             var selectedId = SelectedCustomer?.Id;
-            var response = await _api.GetCustomersAsync(SearchText, includeInactive: true, pageSize: 100);
+            var response = await _api.GetCustomersAsync(SearchText, includeInactive: true, pageSize: 100,
+                plateOrUnit: Null(PlateSearch));
             Customers = response.Items;
             if (CanManageCustomers)
             {
@@ -122,6 +136,8 @@ public partial class CustomerAccountsViewModel : ObservableObject
         catch (Exception exception) when (IsApiFailure(exception))
         {
             Customers = [];
+            if (CanManageCustomers) NextAccountNumber = "Assigned when saved";
+            StatusMessage = "Customer accounts could not be loaded.";
             ErrorMessage = UserFacingErrors.Get(exception, "Customer accounts could not be loaded.");
             _notifications.ShowError("Customer accounts unavailable", ErrorMessage);
         }
@@ -133,6 +149,7 @@ public partial class CustomerAccountsViewModel : ObservableObject
     {
         SelectedCustomer = null;
         ClearCustomerFields();
+        ResetServicePolicy(null);
         NotifyCustomerEditor();
     }
 
@@ -140,15 +157,40 @@ public partial class CustomerAccountsViewModel : ObservableObject
     private async Task SaveCustomerAsync()
     {
         if (!CanSaveCustomer) return;
+        var editing = SelectedCustomer;
+        var request = new SaveCustomerRequest(editing is null ? "" : AccountNumber.Trim(), CustomerName.Trim(), Null(BillingAddress),
+            Null(ContactPerson), Null(Phone), Null(Email), editing?.Version);
+        if (CanManageServicePolicy && editing is not null)
+        {
+            CustomerServiceDiscount? discount = null;
+            if (HasDefaultServiceDiscount)
+            {
+                var maximum = ServiceDiscountType == ApiOilServiceDiscountType.Percentage ? 100m : 999999999999999.999m;
+                if (ServiceDiscountValue <= 0 || ServiceDiscountValue > maximum ||
+                    decimal.Round(ServiceDiscountValue, 3) != ServiceDiscountValue || string.IsNullOrWhiteSpace(ServiceDiscountReason))
+                {
+                    StatusMessage = "Enter a positive default discount and a reason. Percentage discounts cannot exceed 100%.";
+                    _notifications.ShowError("Check the service discount", StatusMessage);
+                    return;
+                }
+                discount = new(ServiceDiscountType, ServiceDiscountScope, ServiceDiscountValue, ServiceDiscountReason.Trim());
+            }
+            request = request with
+            {
+                AllowPurchaseOrders = AllowPurchaseOrders != editing.AllowPurchaseOrders ? AllowPurchaseOrders : null,
+                FreeChangeOilLabor = FreeChangeOilLabor != editing.FreeChangeOilLabor ? FreeChangeOilLabor : null,
+                DefaultServiceDiscount = discount != editing.DefaultServiceDiscount ? discount : null,
+                ClearDefaultServiceDiscount = discount is null && editing.DefaultServiceDiscount is not null
+            };
+        }
+
         IsBusy = true;
         try
         {
-            var request = new SaveCustomerRequest(SelectedCustomer is null ? "" : AccountNumber.Trim(), CustomerName.Trim(), Null(BillingAddress),
-                Null(ContactPerson), Null(Phone), Null(Email), SelectedCustomer?.Version);
-            var saved = SelectedCustomer is null
+            var saved = editing is null
                 ? await _api.CreateCustomerAsync(request)
-                : await _api.UpdateCustomerAsync(SelectedCustomer.Id, request);
-            StatusMessage = SelectedCustomer is null
+                : await _api.UpdateCustomerAsync(editing.Id, request);
+            StatusMessage = editing is null
                 ? $"Created {saved.AccountNumber} · {saved.Name}."
                 : $"Updated {saved.AccountNumber} · {saved.Name}.";
             _notifications.ShowSuccess("Customer saved", StatusMessage);
@@ -217,7 +259,12 @@ public partial class CustomerAccountsViewModel : ObservableObject
         : LoadVehiclesAsync(SelectedCustomer.Id, ++_vehicleLoadVersion);
 
     [RelayCommand]
-    private void ClearFilters() => SearchText = "";
+    private async Task ClearFiltersAsync()
+    {
+        PlateSearch = "";
+        if (SearchText.Length > 0) SearchText = "";
+        else await LoadAsync();
+    }
 
     private async Task SetCustomerActiveAsync(bool active)
     {
@@ -287,6 +334,18 @@ public partial class CustomerAccountsViewModel : ObservableObject
 
     private void ClearCustomerFields() =>
         AccountNumber = CustomerName = BillingAddress = ContactPerson = Phone = Email = "";
+
+    private void ResetServicePolicy(CustomerResponse? customer)
+    {
+        AllowPurchaseOrders = customer?.AllowPurchaseOrders ?? false;
+        FreeChangeOilLabor = customer?.FreeChangeOilLabor ?? false;
+        var discount = customer?.DefaultServiceDiscount;
+        ServiceDiscountType = discount?.Type ?? ApiOilServiceDiscountType.Percentage;
+        ServiceDiscountScope = discount?.Scope ?? ApiOilServiceDiscountScope.ServiceOnly;
+        ServiceDiscountValue = discount?.Value ?? 0;
+        ServiceDiscountReason = discount?.Reason ?? "";
+        HasDefaultServiceDiscount = discount is not null;
+    }
 
     private void NotifyCustomerEditor()
     {

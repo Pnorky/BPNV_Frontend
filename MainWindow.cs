@@ -11,6 +11,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using AvaloniaApp.ViewModels;
+using AvaloniaApp.Views.UI;
 using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views;
@@ -99,10 +100,22 @@ public class MainWindow : Window
             Cursor = new Cursor(StandardCursorType.Hand)
         };
         signIn.Bind(Button.CommandProperty, new Binding(nameof(MainViewModel.LoginCommand)));
-        signIn.Bind(Visual.IsVisibleProperty, new Binding(nameof(MainViewModel.CanLogin)));
         signIn.Bind(Button.IsDefaultProperty, new Binding(nameof(MainViewModel.CanLogin)));
         signIn.BindResource(BackgroundProperty, "Primary");
         signIn.BindResource(ForegroundProperty, "PrimaryForeground");
+
+        var signInPanel = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = "Username", FontSize = 12 }, username,
+                new TextBlock { Text = "Password", FontSize = 12 }, password,
+                signIn,
+                ActionLoader("LoginCommand.IsRunning")
+            }
+        };
+        signInPanel.Bind(Visual.IsVisibleProperty, new Binding(nameof(MainViewModel.CanLogin)));
 
         var status = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center };
         status.Bind(TextBlock.TextProperty, new Binding(nameof(MainViewModel.StatusMessage)));
@@ -136,6 +149,7 @@ public class MainWindow : Window
             FontWeight = FontWeight.SemiBold
         };
         changePassword.Bind(Button.CommandProperty, new Binding(nameof(MainViewModel.ChangePasswordCommand)));
+        changePassword.Bind(IsEnabledProperty, new Binding("!CancelPasswordChangeCommand.IsRunning"));
         changePassword.Bind(Button.IsDefaultProperty, new Binding(nameof(MainViewModel.RequiresPasswordChange)));
         changePassword.BindResource(BackgroundProperty, "Primary");
         changePassword.BindResource(ForegroundProperty, "PrimaryForeground");
@@ -148,17 +162,20 @@ public class MainWindow : Window
             BorderThickness = new Thickness(0)
         };
         cancelPasswordChange.Bind(Button.CommandProperty, new Binding(nameof(MainViewModel.CancelPasswordChangeCommand)));
+        cancelPasswordChange.Bind(IsEnabledProperty, new Binding("!ChangePasswordCommand.IsRunning"));
 
         var passwordChangePanel = new StackPanel
         {
             Spacing = 10,
             Children =
             {
+                new TextBlock { Text = "Change your password before continuing.", TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = "New Password", FontSize = 13 },
                 newPassword,
                 new TextBlock { Text = "Confirm New Password", FontSize = 13 },
                 confirmPassword,
                 changePassword,
+                ActionLoader("ChangePasswordCommand.IsRunning"),
                 cancelPasswordChange
             }
         };
@@ -196,10 +213,7 @@ public class MainWindow : Window
                 Spacing = 8,
                 Children =
                 {
-                    heading, subtitle,
-                    new TextBlock { Text = "Username", FontSize = 12 }, username,
-                    new TextBlock { Text = "Password", FontSize = 12 }, password,
-                    signIn, passwordChangePanel, status
+                    heading, subtitle, signInPanel, passwordChangePanel, status
                 }
             }
         };
@@ -214,6 +228,13 @@ public class MainWindow : Window
                 loginCard
             }
         };
+    }
+
+    private static Loader ActionLoader(string path)
+    {
+        var loader = new Loader();
+        loader.Bind(Visual.IsVisibleProperty, new Binding(path));
+        return loader;
     }
 
     private void ConfigureStyles()

@@ -254,9 +254,20 @@ public sealed record CreateEmployeeDebtPaymentRequest(
     Guid IdempotencyKey, decimal Amount, ApiEmployeeDebtPaymentMethod PaymentMethod,
     string? ReferenceNumber, string? Note);
 
+public enum ApiOilServiceDiscountType { Percentage, FixedAmount }
+public enum ApiOilServiceDiscountScope { ServiceOnly, ServiceAndProducts }
+public sealed record CustomerServiceDiscount(ApiOilServiceDiscountType Type, ApiOilServiceDiscountScope Scope,
+    decimal Value, string Reason);
+public sealed record OilServiceSettingsResponse(decimal ChangeOilCustomerSuppliedLaborPrice,
+    decimal ChangeOilStoreProductLaborPrice, decimal TransmissionDialysisServicePrice, ulong Version,
+    Guid UpdatedByUserId, DateTime UpdatedAtUtc);
+public sealed record SaveOilServiceSettingsRequest(decimal ChangeOilCustomerSuppliedLaborPrice,
+    decimal ChangeOilStoreProductLaborPrice, decimal TransmissionDialysisServicePrice, ulong ExpectedVersion);
+
 public sealed record CustomerResponse(Guid Id, string AccountNumber, string Name, string? BillingAddress,
     string? ContactPerson, string? Phone, string? Email, bool IsActive, ulong Version,
-    decimal OutstandingBalance, DateTime? LastPaymentAtUtc)
+    decimal OutstandingBalance, DateTime? LastPaymentAtUtc, bool AllowPurchaseOrders = false,
+    bool FreeChangeOilLabor = false, CustomerServiceDiscount? DefaultServiceDiscount = null)
 {
     public string SearchText => $"{AccountNumber} {Name} {ContactPerson}";
     public string OutstandingDisplay => $"₱{OutstandingBalance:N2}";
@@ -268,7 +279,9 @@ public sealed record CustomerResponse(Guid Id, string AccountNumber, string Name
 public sealed record CustomerPageResponse(IReadOnlyList<CustomerResponse> Items, int Page, int PageSize, int TotalCount);
 public sealed record NextCustomerAccountNumberResponse(string AccountNumber);
 public sealed record SaveCustomerRequest(string AccountNumber, string Name, string? BillingAddress,
-    string? ContactPerson, string? Phone, string? Email, ulong? ExpectedVersion = null);
+    string? ContactPerson, string? Phone, string? Email, ulong? ExpectedVersion = null,
+    bool? AllowPurchaseOrders = null, bool? FreeChangeOilLabor = null,
+    CustomerServiceDiscount? DefaultServiceDiscount = null, bool ClearDefaultServiceDiscount = false);
 public sealed record CustomerVehicleResponse(Guid Id, Guid CustomerId, string PlateOrUnitNumber,
     string? Description, bool IsActive, ulong Version)
 {

@@ -65,9 +65,10 @@ public class PagedTable : UserControl
     private readonly StackPanel _backgroundPanel;
     private readonly Grid HeaderGrid;
     private readonly StackPanel RowsPanel;
+    private readonly StackPanel LoadingPanel;
+    private readonly TextBlock LoadingTitle;
     private readonly Border StatePanel;
     private readonly TextBlock StateIcon;
-    private readonly SkeletonBox LoadingIndicator;
     private readonly TextBlock StateTitle;
     private readonly TextBlock StateMessage;
     private readonly Button StateActionButton;
@@ -95,11 +96,21 @@ public class PagedTable : UserControl
 
         RowsPanel = new StackPanel();
 
+        LoadingTitle = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        LoadingTitle.BindResource(TextBlock.ForegroundProperty, "MutedForeground");
+        LoadingPanel = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 16,
+            IsVisible = false,
+            Children = { LoadingTitle, new SkeletonRows() }
+        };
+
         _backgroundPanel = new StackPanel
         {
             MinWidth = IsMobilePlatform ? 0 : MinTableWidth,
             Background = TableBackground,
-            Children = { HeaderGrid, RowsPanel }
+            Children = { HeaderGrid, RowsPanel, LoadingPanel }
         };
 
         StateIcon = new TextBlock
@@ -107,15 +118,6 @@ public class PagedTable : UserControl
             Text = "\u25CB",
             FontSize = 26,
             Foreground = AccentBrush,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        LoadingIndicator = new SkeletonBox
-        {
-            Width = 30,
-            Height = 4,
-            IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -147,7 +149,16 @@ public class PagedTable : UserControl
         StateActionButton.Classes.Add("outline");
         StateActionButton.Click += OnStateActionClick;
 
-        var stateStack = new StackPanel
+        var stateBadge = new Border
+        {
+            Width = 54,
+            Height = 54,
+            CornerRadius = new CornerRadius(27),
+            Background = this.FindResource("SystemControlBackgroundBaseLowBrush") as IBrush ?? Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new Border { CornerRadius = new CornerRadius(27), Background = StateAccentBackground, Child = StateIcon }
+        };
+        var stateContent = new StackPanel
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -156,27 +167,7 @@ public class PagedTable : UserControl
             Margin = new Thickness(32),
             Children =
             {
-                new Border
-                {
-                    Width = 54,
-                    Height = 54,
-                    CornerRadius = new CornerRadius(27),
-                    Background = this.FindResource("SystemControlBackgroundBaseLowBrush") as IBrush ?? Brushes.Transparent,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Child = new Grid
-                    {
-                        Children =
-                        {
-                            new Border
-                            {
-                                CornerRadius = new CornerRadius(27),
-                                Background = StateAccentBackground
-                            },
-                            StateIcon,
-                            LoadingIndicator
-                        }
-                    }
-                },
+                stateBadge,
                 StateTitle,
                 StateMessage,
                 StateActionButton
@@ -191,7 +182,7 @@ public class PagedTable : UserControl
             Child = new Grid
             {
                 Background = StateBackground,
-                Children = { stateStack }
+                Children = { stateContent }
             }
         };
 
@@ -701,37 +692,34 @@ public class PagedTable : UserControl
     private void RefreshState()
     {
         if (StatePanel is null) return;
-        var show = IsLoading || ErrorMessage is not null || IsFirstTimeSetup || _baseItems.Count == 0;
+        LoadingPanel.IsVisible = IsLoading;
+        RowsPanel.IsVisible = !IsLoading;
+        if (IsLoading) LoadingTitle.Text = $"Loading {ItemNamePlural}...";
+        var show = !IsLoading && (ErrorMessage is not null || IsFirstTimeSetup || _baseItems.Count == 0);
         StatePanel.IsVisible = show;
         if (!show) return;
         ICommand? action;
-        if (IsLoading)
+        if (ErrorMessage is not null)
         {
-            StateIcon.IsVisible = false; LoadingIndicator.IsVisible = true;
-            StateTitle.Text = $"Loading {ItemNamePlural}"; StateMessage.Text = $"Please wait while the latest {ItemNamePlural} are retrieved.";
-            action = null; StateActionButton.Content = null;
-        }
-        else if (ErrorMessage is not null)
-        {
-            StateIcon.IsVisible = true; StateIcon.Text = "!"; LoadingIndicator.IsVisible = false;
+            StateIcon.Text = "!";
             StateTitle.Text = $"Unable to load {ItemNamePlural}"; StateMessage.Text = ErrorMessage;
             action = RetryCommand; StateActionButton.Content = "Try Again";
         }
         else if (IsFirstTimeSetup)
         {
-            StateIcon.IsVisible = true; StateIcon.Text = "+"; LoadingIndicator.IsVisible = false;
+            StateIcon.Text = "+";
             StateTitle.Text = "Let's get you set up"; StateMessage.Text = $"Create your first {ItemName} to start using this area.";
             action = EmptyActionCommand; StateActionButton.Content = EmptyActionText;
         }
         else if (IsFiltered)
         {
-            StateIcon.IsVisible = true; StateIcon.Text = "?"; LoadingIndicator.IsVisible = false;
+            StateIcon.Text = "?";
             StateTitle.Text = "No matching results"; StateMessage.Text = "Try a different search or clear the current filters.";
             action = ClearFiltersCommand; StateActionButton.Content = "Clear Filters";
         }
         else
         {
-            StateIcon.IsVisible = true; StateIcon.Text = "\u25A1"; LoadingIndicator.IsVisible = false;
+            StateIcon.Text = "\u25A1";
             StateTitle.Text = $"No {ItemNamePlural} available"; StateMessage.Text = $"There are no {ItemNamePlural} to display yet.";
             action = EmptyActionCommand; StateActionButton.Content = EmptyActionText;
         }
