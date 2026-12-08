@@ -75,6 +75,8 @@ public partial class AddProductViewModel : ObservableObject
     [ObservableProperty] private string _supplierPhone = "";
     [ObservableProperty] private string _statusMessage = "Loading suppliers...";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoadingSuppliers;
+    [ObservableProperty] private bool _isLoadingCategories;
 
     public ObservableCollection<SupplierResponse> Suppliers { get; } = [];
     public ObservableCollection<ProductPackageDraft> Packages { get; } = [];
@@ -92,9 +94,10 @@ public partial class AddProductViewModel : ObservableObject
 
     private async Task LoadReferenceDataAsync()
     {
-        await LoadSuppliersAsync();
+        IsLoadingCategories = true;
         try
         {
+            await LoadSuppliersAsync();
             var productTask = _api.GetManagedCategoriesAsync(ApiManagedCategoryKind.Product);
             var reportTask = _api.GetManagedCategoriesAsync(ApiManagedCategoryKind.SalesReport);
             await Task.WhenAll(productTask, reportTask);
@@ -104,6 +107,7 @@ public partial class AddProductViewModel : ObservableObject
             SalesReportCategory = SalesReportCategories.FirstOrDefault(item => item.Equals("Other", StringComparison.OrdinalIgnoreCase)) ?? SalesReportCategories.FirstOrDefault() ?? "";
         }
         catch (Exception exception) when (IsApiFailure(exception)) { ShowError("Categories could not be loaded", FailureMessage(exception)); }
+        finally { IsLoadingCategories = false; }
     }
 
     [RelayCommand]
@@ -112,6 +116,7 @@ public partial class AddProductViewModel : ObservableObject
         if (IsBusy) return;
         StatusMessage = "Loading suppliers...";
         IsBusy = true;
+        IsLoadingSuppliers = true;
         try
         {
             var selectedId = SelectedSupplier?.Id;
@@ -130,6 +135,7 @@ public partial class AddProductViewModel : ObservableObject
         }
         finally
         {
+            IsLoadingSuppliers = false;
             IsBusy = false;
         }
     }

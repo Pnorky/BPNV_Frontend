@@ -20,8 +20,9 @@ public sealed class EmployeesView : UserControl
         var list = new ItemsControl();
         list.Bind(ItemsControl.ItemsSourceProperty, new Binding("FilteredEmployees"));
         list.ItemTemplate = new FuncDataTemplate<EmployeeResponse>((_, _) => EmployeeRow(), true);
-        Grid.SetRow(list, 1);
-        var listCard = Card(new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { Header(), list } }, 0);
+        var rows = SkeletonRows.Wrap(list, nameof(EmployeesViewModel.IsLoading));
+        Grid.SetRow(rows, 1);
+        var listCard = Card(new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { Header(), rows } }, 0);
 
         Content = new Grid { Margin = new Thickness(30), RowDefinitions = new RowDefinitions("Auto,Auto,*"), RowSpacing = 14, Children =
         {

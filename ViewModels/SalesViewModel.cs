@@ -63,6 +63,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
     [ObservableProperty] private IReadOnlyList<PosProductResponse> _filteredProducts = [];
     [ObservableProperty] private string _statusMessage = "Loading the current POS catalog...";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isCatalogLoading;
 
     public IReadOnlyList<ApiCustomerType> CustomerTypes { get; } = Enum.GetValues<ApiCustomerType>();
     public bool IsEmployeeSale => SelectedCustomerType == ApiCustomerType.Employee;
@@ -103,6 +104,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         if (IsBusy) return;
         StatusMessage = "Loading the current POS catalog...";
         IsBusy = true;
+        IsCatalogLoading = true;
         try
         {
             var productsTask = _api.GetPosProductsAsync(pageSize: 200);
@@ -120,6 +122,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            IsCatalogLoading = false;
             IsBusy = false;
             RequestScannerFocus();
         }

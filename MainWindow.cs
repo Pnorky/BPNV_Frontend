@@ -11,6 +11,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using AvaloniaApp.ViewModels;
+using AvaloniaApp.Views.UI;
 using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views;
@@ -159,6 +160,7 @@ public class MainWindow : Window
                 new TextBlock { Text = "Confirm New Password", FontSize = 13 },
                 confirmPassword,
                 changePassword,
+                ActionLoader($"{nameof(MainViewModel.ChangePasswordCommand)}.IsRunning"),
                 cancelPasswordChange
             }
         };
@@ -199,7 +201,7 @@ public class MainWindow : Window
                     heading, subtitle,
                     new TextBlock { Text = "Username", FontSize = 12 }, username,
                     new TextBlock { Text = "Password", FontSize = 12 }, password,
-                    signIn, passwordChangePanel, status
+                    signIn, ActionLoader($"{nameof(MainViewModel.LoginCommand)}.IsRunning"), passwordChangePanel, status
                 }
             }
         };
@@ -214,6 +216,13 @@ public class MainWindow : Window
                 loginCard
             }
         };
+    }
+
+    private static Loader ActionLoader(string path)
+    {
+        var loader = new Loader();
+        loader.Bind(Visual.IsVisibleProperty, new Binding(path));
+        return loader;
     }
 
     private void ConfigureStyles()

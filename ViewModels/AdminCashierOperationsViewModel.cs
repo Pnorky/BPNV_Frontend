@@ -86,9 +86,9 @@ public partial class AdminCashierOperationsViewModel : ObservableObject, IDispos
     [ObservableProperty] private int _page = 1;
     [ObservableProperty] private int _pageSize = 20;
     [ObservableProperty] private int _totalCount;
-    [ObservableProperty] private bool _isLoading;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking))] private bool _isLoading;
     [ObservableProperty] private bool _isDetailLoading;
-    [ObservableProperty] private bool _isMutating;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking))] private bool _isMutating;
     [ObservableProperty] private string? _listError;
     [ObservableProperty] private string? _detailError;
     [ObservableProperty] private string _statusMessage = "Loading cashier shift history...";
@@ -116,6 +116,7 @@ public partial class AdminCashierOperationsViewModel : ObservableObject, IDispos
     public bool HasSessions => Sessions.Count > 0;
     public bool HasDetail => Detail is not null;
     public bool ShowDetailPlaceholder => Detail is null && !IsDetailLoading;
+    public bool IsWorking => IsLoading || IsMutating;
     public bool HasSales => Detail?.Sales.Count > 0;
     public bool HasAdjustments => Detail?.CashAdjustments.Count > 0;
     public bool HasCorrections => Detail?.Corrections.Count > 0;

@@ -14,6 +14,7 @@ public sealed class CashierSalesView : UserControl
     {
         var table = new PagedTable { ItemName = "transaction", ItemNamePlural = "transactions", PageSize = 10, IsSelectable = true, MinHeight = 360 };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding("Sales"));
+        table.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(CashierSalesViewModel.IsLoading)));
         table.Bind(PagedTable.SelectedItemProperty, new Binding("SelectedSale") { Mode = BindingMode.TwoWay });
         table.PropertyChanged += async (_, change) =>
         {

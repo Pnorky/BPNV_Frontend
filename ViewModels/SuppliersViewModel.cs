@@ -17,6 +17,7 @@ public partial class SuppliersViewModel : ObservableObject
     [ObservableProperty] private string _phone = "";
     [ObservableProperty] private string _statusMessage = "Loading suppliers...";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoading;
 
     public SuppliersViewModel(StoreApiClient api, INotificationService notifications)
     {
@@ -33,6 +34,7 @@ public partial class SuppliersViewModel : ObservableObject
         if (IsBusy) return;
         StatusMessage = "Loading suppliers...";
         IsBusy = true;
+        IsLoading = true;
         try
         {
             _suppliers = await _api.GetSuppliersAsync(includeInactive: true);
@@ -47,6 +49,7 @@ public partial class SuppliersViewModel : ObservableObject
         }
         finally
         {
+            IsLoading = false;
             IsBusy = false;
         }
     }

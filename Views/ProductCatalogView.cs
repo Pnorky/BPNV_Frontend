@@ -19,12 +19,13 @@ public class ProductCatalogView : UserControl
         var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         list.Bind(ItemsControl.ItemsSourceProperty, new Binding("FilteredProducts"));
         list.ItemTemplate = new FuncDataTemplate<ProductResponse>((_, _) => ProductRow(), true);
-        Grid.SetRow(list, 1);
+        var rows = SkeletonRows.Wrap(list, nameof(ProductCatalogViewModel.IsLoading));
+        Grid.SetRow(rows, 1);
         var tableSurface = new Grid
         {
             MinWidth = 1420,
             RowDefinitions = new RowDefinitions("Auto,*"),
-            Children = { CatalogHeader(), list }
+            Children = { CatalogHeader(), rows }
         };
         var card = new Border
         {

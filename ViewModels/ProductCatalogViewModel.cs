@@ -22,6 +22,7 @@ public partial class ProductCatalogViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<ProductResponse> _filteredProducts = [];
     [ObservableProperty] private string _statusMessage = "Loading database products...";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private ProductTypeFilterOption? _selectedTypeFilter;
 
     public IReadOnlyList<ProductTypeFilterOption> TypeFilters { get; } =
@@ -49,6 +50,7 @@ public partial class ProductCatalogViewModel : ObservableObject
         if (IsBusy) return;
         StatusMessage = "Loading database products...";
         IsBusy = true;
+        IsLoading = true;
         try
         {
             var page = await _api.GetProductsAsync(includeInactive: true, pageSize: 200);
@@ -64,6 +66,7 @@ public partial class ProductCatalogViewModel : ObservableObject
         }
         finally
         {
+            IsLoading = false;
             IsBusy = false;
         }
     }

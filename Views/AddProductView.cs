@@ -134,7 +134,7 @@ public class AddProductView : UserControl
         var category = new SearchableSelect { PlaceholderText = "Select or type a category", AllowCustomValue = true };
         Bind(category, SearchableSelect.ItemsSourceProperty, "Categories");
         Bind(category, SearchableSelect.SelectedItemProperty, "Category");
-        return Field("CATEGORY", category);
+        return Field("CATEGORY", SkeletonBox.Field(category, nameof(AddProductViewModel.IsLoadingCategories)));
     }
 
     private static Control SalesReportCategoryField()
@@ -142,7 +142,7 @@ public class AddProductView : UserControl
         var category = new SearchableSelect { PlaceholderText = "Select report category" };
         Bind(category, SearchableSelect.ItemsSourceProperty, "SalesReportCategories");
         Bind(category, SearchableSelect.SelectedItemProperty, "SalesReportCategory");
-        return Field("SALES REPORT CATEGORY", category);
+        return Field("SALES REPORT CATEGORY", SkeletonBox.Field(category, nameof(AddProductViewModel.IsLoadingCategories)));
     }
 
     private static Control PackageSection()
@@ -209,7 +209,7 @@ public class AddProductView : UserControl
             ColumnSpacing = 12,
             Children =
             {
-                Field("EXISTING SUPPLIER", existingSupplier),
+                Field("EXISTING SUPPLIER", SkeletonBox.Field(existingSupplier, nameof(AddProductViewModel.IsLoadingSuppliers))),
                 At(Field("NEW SUPPLIER NAME", InputBox("SupplierName", "Required when creating")), column: 1),
                 At(Field("CONTACT", InputBox("SupplierContact", "Optional")), column: 2),
                 At(Field("PHONE", InputBox("SupplierPhone", "Optional")), column: 3),

@@ -65,7 +65,7 @@ public sealed class CashierShiftManagementView : UserControl
                     Card(new StackPanel
                     {
                         Spacing = 12,
-                        Children = { Heading("Configured shifts", "h2"), list }
+                        Children = { Heading("Configured shifts", "h2"), SkeletonRows.Wrap(list, "Definitions.IsLoading") }
                     }),
                     DefinitionEditor())
             }
@@ -161,7 +161,7 @@ public sealed class CashierShiftManagementView : UserControl
                 Status("Schedules.StatusMessage"),
                 header,
                 TwoColumn(
-                    Card(new StackPanel { Spacing = 12, Children = { Heading("Weekly assignments", "h2"), list } }),
+            Card(new StackPanel { Spacing = 12, Children = { Heading("Weekly assignments", "h2"), SkeletonRows.Wrap(list, "Schedules.IsLoading") } }),
                     ScheduleEditor())
             }
         };
@@ -302,7 +302,7 @@ public sealed class CashierShiftManagementView : UserControl
                 Status("Replacements.StatusMessage"),
                 dateBar,
                 TwoColumn(
-                    Card(new StackPanel { Spacing = 12, Children = { BoundHeading("Replacements.SelectedDateDisplay"), list } }),
+            Card(new StackPanel { Spacing = 12, Children = { BoundHeading("Replacements.SelectedDateDisplay"), SkeletonRows.Wrap(list, "Replacements.IsLoading") } }),
                     ReplacementEditor())
             }
         };

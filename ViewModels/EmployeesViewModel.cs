@@ -14,6 +14,7 @@ public partial class EmployeesViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<EmployeeResponse> _filteredEmployees = [];
     [ObservableProperty] private string _statusMessage = "Loading employees...";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoading;
 
     public bool CanRestore => _api.IsSuperAdmin;
 
@@ -31,6 +32,7 @@ public partial class EmployeesViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
+        IsLoading = true;
         try
         {
             _employees = await _api.GetEmployeesAsync(includeInactive: true);
@@ -43,7 +45,11 @@ public partial class EmployeesViewModel : ObservableObject
             ApplyFilter();
             ShowError("Employees could not be loaded", FailureMessage(exception));
         }
-        finally { IsBusy = false; }
+        finally
+        {
+            IsLoading = false;
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]

@@ -17,7 +17,7 @@ public sealed class AdminNotificationsView : UserControl
 {
     public AdminNotificationsView()
     {
-        var loading = new ProgressBar { Height = 4, IsIndeterminate = true };
+        var loading = new Loader();
         loading.Bind(Visual.IsVisibleProperty, new Binding("IsLoading"));
 
         var error = new Border
@@ -61,7 +61,7 @@ public sealed class AdminNotificationsView : UserControl
                 At(new ScrollViewer
                 {
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    Content = new Grid { Children = { empty, notifications } }
+                    Content = new Grid { Children = { empty, SkeletonRows.Wrap(notifications, "IsLoading") } }
                 }, row: 2)
             }
         };

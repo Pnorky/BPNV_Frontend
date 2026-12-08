@@ -7,6 +7,8 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using AvaloniaApp.Services;
+using AvaloniaApp.ViewModels;
+using AvaloniaApp.Views.UI;
 using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views;
@@ -58,6 +60,9 @@ public class DashboardView : UserControl
 
         var value = new TextBlock { FontSize = 27, FontWeight = FontWeight.Bold };
         value.Bind(TextBlock.TextProperty, new Binding(valuePath));
+        value.Bind(Visual.IsVisibleProperty, new Binding($"!{nameof(DashboardPageViewModel.IsLoading)}"));
+        var valueSkeleton = new SkeletonText { Width = 96, Height = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        valueSkeleton.Bind(Visual.IsVisibleProperty, new Binding(nameof(DashboardPageViewModel.IsLoading)));
 
         var caption = new TextBlock { Text = label };
         Resource(caption, TextBlock.ForegroundProperty, "MutedForeground");
@@ -65,7 +70,7 @@ public class DashboardView : UserControl
         var card = Card(new StackPanel
         {
             Spacing = 8,
-            Children = { icon, value, caption }
+            Children = { icon, new Grid { MinHeight = 32, Children = { value, valueSkeleton } }, caption }
         }, new Thickness(20));
         Grid.SetColumn(card, column);
         if (hideForCashier)
@@ -81,7 +86,7 @@ public class DashboardView : UserControl
             Children =
             {
                 BuildAttentionHeader(),
-                BuildAttentionItems()
+                SkeletonRows.Wrap(BuildAttentionItems(), nameof(DashboardPageViewModel.IsLoading))
             }
         }, new Thickness(22));
         attention.Bind(Visual.IsVisibleProperty, new Binding("ShowInventoryMetrics"));
@@ -91,7 +96,7 @@ public class DashboardView : UserControl
         var recent = Card(new StackPanel
         {
             Spacing = 14,
-            Children = { recentTitle, BuildRecentSales() }
+            Children = { recentTitle, SkeletonRows.Wrap(BuildRecentSales(), nameof(DashboardPageViewModel.IsLoading)) }
         }, new Thickness(22));
         recent.VerticalAlignment = VerticalAlignment.Top;
 

@@ -14,6 +14,7 @@ namespace AvaloniaApp.Views;
 
 public class ReportsView : UserControl
 {
+    private const string LoadingPath = nameof(ReportsViewModel.IsLoading);
     public ReportsView()
     {
         Content = new Grid
@@ -180,6 +181,7 @@ public class ReportsView : UserControl
             MinHeight = 300, MinTableWidth = 1350, IsSelectable = false
         };
         Bind(daily, PagedTable.ItemsSourceProperty, "SalesAccountability.Days");
+        Bind(daily, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         daily.Columns.Add(PagedTableColumn.Create<SalesAccountabilityDayResponse, string>("DATE", item => item.DateDisplay, new GridLength(1, GridUnitType.Star)));
         daily.Columns.Add(PagedTableColumn.Create<SalesAccountabilityDayResponse, string>("TOTAL SALES", item => Money(item.TotalSales), new GridLength(0.9, GridUnitType.Star)));
         daily.Columns.Add(PagedTableColumn.Create<SalesAccountabilityDayResponse, string>("CASH", item => Money(item.CashSales), new GridLength(0.8, GridUnitType.Star)));
@@ -245,6 +247,7 @@ public class ReportsView : UserControl
             ("EMPLOYEES", "EmployeesRepresented")));
         var table = new PagedTable { ItemName = "purchase line", ItemNamePlural = "purchase lines", PageSize = 12, MinHeight = 0, MinTableWidth = 1450, IsSelectable = false };
         Bind(table, PagedTable.ItemsSourceProperty, "EmployeePurchaseLines");
+        Bind(table, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         table.Columns.Add(PagedTableColumn.Create<EmployeePurchaseLineResponse, string>("DATE & TIME", item => item.SoldAtDisplay, new GridLength(220)));
         table.Columns.Add(PagedTableColumn.Create<EmployeePurchaseLineResponse, string>("SALE", item => item.SaleNumber, new GridLength(170)));
         table.Columns.Add(PagedTableColumn.Create<EmployeePurchaseLineResponse, string>("EMPLOYEE", item => item.EmployeeDisplay, new GridLength(260)));
@@ -299,11 +302,11 @@ public class ReportsView : UserControl
             ColumnSpacing = 18,
             Children =
             {
-                Card(new StackPanel { Spacing = 15, Children = { Heading("Top-selling products", "h2"), topProducts } }, new Thickness(22), VerticalAlignment.Top),
+                Card(new StackPanel { Spacing = 15, Children = { Heading("Top-selling products", "h2"), SkeletonRows.Wrap(topProducts, LoadingPath) } }, new Thickness(22), VerticalAlignment.Top),
                 At(Card(new StackPanel
                 {
                     Spacing = 15,
-                    Children = { Heading("Recent sales", "h2"), SmallHeader("1.15*,0.8*,0.75*,0.45*,0.75*", ["SALE", "PRICE", "PAYMENT", "ITEMS", "TOTAL"]), recentSales }
+                    Children = { Heading("Recent sales", "h2"), SmallHeader("1.15*,0.8*,0.75*,0.45*,0.75*", ["SALE", "PRICE", "PAYMENT", "ITEMS", "TOTAL"]), SkeletonRows.Wrap(recentSales, LoadingPath) }
                 }, new Thickness(22), VerticalAlignment.Top), column: 1)
             }
         };
@@ -339,6 +342,7 @@ public class ReportsView : UserControl
             IsSelectable = false
         };
         Bind(table, PagedTable.ItemsSourceProperty, "InventoryItems");
+        Bind(table, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         var product = PagedTableColumn.Create<InventoryReportProductResponse, string>("PRODUCT", item => item.Name, new GridLength(1.6, GridUnitType.Star));
         product.CellTemplate = new FuncDataTemplate<InventoryReportProductResponse>((_, _) =>
             new StackPanel { Children = { SemiBold("Name"), Muted(path: "Sku", fontSize: 10) } }, true);
@@ -380,6 +384,7 @@ public class ReportsView : UserControl
 
         var table = new PagedTable { ItemName = "cashier session", ItemNamePlural = "cashier sessions", PageSize = 12, MinHeight = 0, MinTableWidth = 2200, IsSelectable = false };
         Bind(table, PagedTable.ItemsSourceProperty, "Snapshot.CashierShifts.Sessions");
+        Bind(table, PagedTable.IsLoadingProperty, nameof(ReportsViewModel.IsLoading));
         table.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>("DATE", row => row.BusinessDate.ToString("MMMM d, yyyy"), new GridLength(2.0, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>("CASHIER", row => row.CashierName, new GridLength(1.3, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<CashierShiftReportRowResponse, string>("SHIFT", row => row.ShiftName, new GridLength(1.1, GridUnitType.Star)));
@@ -443,7 +448,7 @@ public class ReportsView : UserControl
                 }
             }, new Thickness(18), margin: new Thickness(8, 0, 8, 14));
         }, true);
-        content.Children.Add(summaries);
+        content.Children.Add(SkeletonRows.Wrap(summaries, LoadingPath));
         return content;
     }
 
@@ -455,7 +460,12 @@ public class ReportsView : UserControl
         {
             var isSalesStat = values[index].Path is "TodaySalesDisplay" or "GrossSalesDisplay" or "Transactions" or "UnitsSold";
             var value = BoundText(values[index].Path); value.FontSize = 25; value.FontWeight = FontWeight.Bold;
-            var card = Card(new StackPanel { Spacing = isSalesStat ? 5 : 0, Children = { Muted(values[index].Label, 10, semiBold: isSalesStat), value } }, new Thickness(20));
+            var figure = SkeletonBox.Wrap(value, LoadingPath, new SkeletonText
+            {
+                Width = 96, Height = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center
+            });
+            figure.MinHeight = 30;
+            var card = Card(new StackPanel { Spacing = isSalesStat ? 5 : 0, Children = { Muted(values[index].Label, 10, semiBold: isSalesStat), figure } }, new Thickness(20));
             grid.Children.Add(At(card, column: index));
         }
         return grid;

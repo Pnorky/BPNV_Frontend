@@ -74,6 +74,7 @@ public partial class ShiftDefinitionsViewModel : ObservableObject
     public ShiftDefinitionEditor Editor { get; } = new();
     [ObservableProperty] private IReadOnlyList<ShiftDefinitionResponse> _items = [];
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string _statusMessage = "Loading shift definitions...";
 
@@ -87,6 +88,7 @@ public partial class ShiftDefinitionsViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
+        IsLoading = true;
         ErrorMessage = null;
         StatusMessage = "Loading shift definitions...";
         try
@@ -106,6 +108,7 @@ public partial class ShiftDefinitionsViewModel : ObservableObject
         }
         finally
         {
+            IsLoading = false;
             IsBusy = false;
         }
     }
@@ -292,6 +295,7 @@ public partial class ShiftSchedulesViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<CashierChoice> _filteredCashiers = [];
     [ObservableProperty] private string _cashierSearchText = "";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string _statusMessage = "Loading recurring schedules...";
 
@@ -304,6 +308,7 @@ public partial class ShiftSchedulesViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
+        IsLoading = true;
         ErrorMessage = null;
         StatusMessage = "Loading recurring schedules...";
         try
@@ -334,6 +339,7 @@ public partial class ShiftSchedulesViewModel : ObservableObject
         }
         finally
         {
+            IsLoading = false;
             IsBusy = false;
         }
     }
@@ -562,6 +568,7 @@ public partial class ShiftReplacementsViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<CashierChoice> _filteredCashiers = [];
     [ObservableProperty] private string _cashierSearchText = "";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string _statusMessage = "Loading the resolved daily schedule...";
 
@@ -703,6 +710,7 @@ public partial class ShiftReplacementsViewModel : ObservableObject
     private async Task LoadDateAsync(int version, DateOnly date)
     {
         IsBusy = true;
+        IsLoading = true;
         if (version == _loadVersion)
         {
             ErrorMessage = null;
@@ -756,7 +764,11 @@ public partial class ShiftReplacementsViewModel : ObservableObject
         }
         finally
         {
-            if (version == _loadVersion) IsBusy = false;
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+                IsBusy = false;
+            }
         }
     }
 
@@ -789,6 +801,9 @@ public partial class CashierShiftManagementViewModel : ObservableObject
         Definitions = new ShiftDefinitionsViewModel(api, notifications);
         Schedules = new ShiftSchedulesViewModel(api, notifications);
         Replacements = new ShiftReplacementsViewModel(api, notifications);
+        Definitions.PropertyChanged += (_, change) => NotifyBusyChanged(change.PropertyName);
+        Schedules.PropertyChanged += (_, change) => NotifyBusyChanged(change.PropertyName);
+        Replacements.PropertyChanged += (_, change) => NotifyBusyChanged(change.PropertyName);
         _ = LoadAsync();
     }
 
@@ -798,6 +813,11 @@ public partial class CashierShiftManagementViewModel : ObservableObject
     [ObservableProperty] private int _selectedTabIndex;
 
     public bool IsBusy => Definitions.IsBusy || Schedules.IsBusy || Replacements.IsBusy;
+
+    private void NotifyBusyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(IsBusy)) OnPropertyChanged(nameof(IsBusy));
+    }
 
     [RelayCommand]
     public async Task LoadAsync() => await Task.WhenAll(

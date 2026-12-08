@@ -20,7 +20,8 @@ public class SuppliersView : UserControl
         var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         list.Bind(ItemsControl.ItemsSourceProperty, new Binding("FilteredSuppliers"));
         list.ItemTemplate = new FuncDataTemplate<SupplierResponse>((_, _) => SupplierRow(), true);
-        Grid.SetRow(list, 1);
+        var rows = SkeletonRows.Wrap(list, nameof(SuppliersViewModel.IsLoading));
+        Grid.SetRow(rows, 1);
 
         var listCard = new Border
         {
@@ -29,7 +30,7 @@ public class SuppliersView : UserControl
             Child = new Grid
             {
                 RowDefinitions = new RowDefinitions("Auto,*"),
-                Children = { SupplierHeader(), list }
+                Children = { SupplierHeader(), rows }
             }
         };
         listCard.Classes.Add("theme-card");
