@@ -41,6 +41,7 @@ public partial class ExcelInventoryImportViewModel : ObservableObject
     [ObservableProperty] private string _statusMessage = "Open a fixed seven-column product workbook to begin.";
     [ObservableProperty] private string _validationSummary = "Not validated";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoadingCategories;
     [ObservableProperty] private bool _isLoaded;
     [ObservableProperty] private bool _backendValidated;
 
@@ -92,6 +93,7 @@ public partial class ExcelInventoryImportViewModel : ObservableObject
 
     private async Task LoadCategoriesAsync()
     {
+        IsLoadingCategories = true;
         try
         {
             var categoriesTask = _api.GetManagedCategoriesAsync(ApiManagedCategoryKind.Product);
@@ -107,6 +109,7 @@ public partial class ExcelInventoryImportViewModel : ObservableObject
             var message = UserFacingErrors.Get(exception, "The inventory could not be loaded. Please try again.");
             _notifications.ShowError("Categories could not be loaded", message);
         }
+        finally { IsLoadingCategories = false; }
     }
 
     partial void OnIsBusyChanged(bool value)

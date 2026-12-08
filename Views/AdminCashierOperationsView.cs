@@ -209,7 +209,7 @@ public sealed class AdminCashierOperationsView : UserControl
                     }
                 },
                 SessionTableHeader(),
-                sessions,
+                SkeletonRows.Wrap(sessions, nameof(AdminCashierOperationsViewModel.IsLoading)),
                 pager
             }
         });

@@ -14,6 +14,7 @@ namespace AvaloniaApp.Views;
 
 public class ReportsView : UserControl
 {
+    private const string LoadingPath = nameof(ReportsViewModel.IsLoading);
     public ReportsView()
     {
         Content = new Grid
@@ -301,11 +302,11 @@ public class ReportsView : UserControl
             ColumnSpacing = 18,
             Children =
             {
-                Card(new StackPanel { Spacing = 15, Children = { Heading("Top-selling products", "h2"), topProducts } }, new Thickness(22), VerticalAlignment.Top),
+                Card(new StackPanel { Spacing = 15, Children = { Heading("Top-selling products", "h2"), SkeletonRows.Wrap(topProducts, LoadingPath) } }, new Thickness(22), VerticalAlignment.Top),
                 At(Card(new StackPanel
                 {
                     Spacing = 15,
-                    Children = { Heading("Recent sales", "h2"), SmallHeader("1.15*,0.8*,0.75*,0.45*,0.75*", ["SALE", "PRICE", "PAYMENT", "ITEMS", "TOTAL"]), recentSales }
+                    Children = { Heading("Recent sales", "h2"), SmallHeader("1.15*,0.8*,0.75*,0.45*,0.75*", ["SALE", "PRICE", "PAYMENT", "ITEMS", "TOTAL"]), SkeletonRows.Wrap(recentSales, LoadingPath) }
                 }, new Thickness(22), VerticalAlignment.Top), column: 1)
             }
         };
@@ -447,7 +448,7 @@ public class ReportsView : UserControl
                 }
             }, new Thickness(18), margin: new Thickness(8, 0, 8, 14));
         }, true);
-        content.Children.Add(summaries);
+        content.Children.Add(SkeletonRows.Wrap(summaries, LoadingPath));
         return content;
     }
 
@@ -459,7 +460,12 @@ public class ReportsView : UserControl
         {
             var isSalesStat = values[index].Path is "TodaySalesDisplay" or "GrossSalesDisplay" or "Transactions" or "UnitsSold";
             var value = BoundText(values[index].Path); value.FontSize = 25; value.FontWeight = FontWeight.Bold;
-            var card = Card(new StackPanel { Spacing = isSalesStat ? 5 : 0, Children = { Muted(values[index].Label, 10, semiBold: isSalesStat), value } }, new Thickness(20));
+            var figure = SkeletonBox.Wrap(value, LoadingPath, new SkeletonText
+            {
+                Width = 96, Height = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center
+            });
+            figure.MinHeight = 30;
+            var card = Card(new StackPanel { Spacing = isSalesStat ? 5 : 0, Children = { Muted(values[index].Label, 10, semiBold: isSalesStat), figure } }, new Thickness(20));
             grid.Children.Add(At(card, column: index));
         }
         return grid;

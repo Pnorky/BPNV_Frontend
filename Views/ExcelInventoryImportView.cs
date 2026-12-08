@@ -154,7 +154,9 @@ public sealed class ExcelInventoryImportView : UserControl
     private static Control BulkDefaults()
     {
         var type = Select("DefaultItemType", "ItemTypes");
+        var category = Select("DefaultCategory", "Categories", placeholder: "Product category");
         var salesCategory = Select("DefaultSalesReportCategory", "SalesReportCategories", placeholder: "Sales category");
+        var categoryLoading = nameof(ExcelInventoryImportViewModel.IsLoadingCategories);
         var first = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("1.2*,1*,1*,0.7*,0.9*,0.8*,0.8*,0.8*"),
@@ -162,8 +164,8 @@ public sealed class ExcelInventoryImportView : UserControl
             Children =
             {
                 Field("DEFAULT SUPPLIER", Input("DefaultSupplierName", "Used only when blank")),
-                At(Field("CATEGORY", Select("DefaultCategory", "Categories", placeholder: "Product category")), column: 1),
-                At(Field("SALES CATEGORY", salesCategory), column: 2),
+                At(Field("CATEGORY", SkeletonBox.Field(category, categoryLoading)), column: 1),
+                At(Field("SALES CATEGORY", SkeletonBox.Field(salesCategory, categoryLoading)), column: 2),
                 At(Field("UNIT", Input("DefaultUnit", "piece")), column: 3),
                 At(Field("ITEM TYPE", type), column: 4),
                 At(Field("COST", Number("DefaultCostPrice", "0.00")), column: 5),
@@ -290,6 +292,8 @@ public sealed class ExcelInventoryImportView : UserControl
         category.MinWidth = 150;
         var salesCategory = Select("SalesReportCategory", "DataContext.SalesReportCategories", typeof(ExcelInventoryImportView), "Sales category");
         salesCategory.MinWidth = 150;
+        var categorySource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ExcelInventoryImportView) };
+        var categoryLoading = $"DataContext.{nameof(ExcelInventoryImportViewModel.IsLoadingCategories)}";
         return RowBorder(new Grid
         {
             Width = 2360,
@@ -302,8 +306,8 @@ public sealed class ExcelInventoryImportView : UserControl
                 At(CompactInput("Sku"), column: 2),
                 At(CompactInput("PieceBarcode"), column: 3),
                 At(CompactInput("Name"), column: 4),
-                At(category, column: 5),
-                At(salesCategory, column: 6),
+                At(SkeletonBox.Field(category, categoryLoading, categorySource), column: 5),
+                At(SkeletonBox.Field(salesCategory, categoryLoading, categorySource), column: 6),
                 At(CompactInput("Unit"), column: 7),
                 At(type, column: 8),
                 At(CompactNumber("CostPrice", "0.00"), column: 9),

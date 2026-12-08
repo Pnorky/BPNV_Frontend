@@ -61,7 +61,7 @@ public sealed class AdminNotificationsView : UserControl
                 At(new ScrollViewer
                 {
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    Content = new Grid { Children = { empty, notifications } }
+                    Content = new Grid { Children = { empty, SkeletonRows.Wrap(notifications, "IsLoading") } }
                 }, row: 2)
             }
         };

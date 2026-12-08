@@ -42,7 +42,7 @@ public class StockReceivingView : UserControl
             Children =
             {
                 Field("BARCODE SCANNER", _scanner),
-                At(Field("OR FIND PRODUCT", catalog), 1)
+                At(Field("OR FIND PRODUCT", SkeletonBox.Field(catalog, nameof(StockReceivingViewModel.IsLoadingCatalog))), 1)
             }
         });
 

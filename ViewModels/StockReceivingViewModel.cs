@@ -6,7 +6,7 @@ namespace AvaloniaApp.ViewModels;
 
 public partial class StockReceivingViewModel(StoreApiClient api, INotificationService notifications) : ObservableObject
 {
-    private bool _isLoadingCatalog;
+    [ObservableProperty] private bool _isLoadingCatalog;
 
     [ObservableProperty] private string _scannerText = "";
     [ObservableProperty] private PosProductResponse? _selectedProduct;
@@ -58,8 +58,8 @@ public partial class StockReceivingViewModel(StoreApiClient api, INotificationSe
 
     public async Task LoadCatalogAsync()
     {
-        if (_isLoadingCatalog || CatalogProducts.Count > 0) return;
-        _isLoadingCatalog = true;
+        if (IsLoadingCatalog || CatalogProducts.Count > 0) return;
+        IsLoadingCatalog = true;
         try
         {
             var page = await api.GetProductsAsync(pageSize: 200);
@@ -74,7 +74,7 @@ public partial class StockReceivingViewModel(StoreApiClient api, INotificationSe
         }
         finally
         {
-            _isLoadingCatalog = false;
+            IsLoadingCatalog = false;
         }
     }
 
