@@ -43,7 +43,17 @@ public class DashboardWindow : Window
 
     public DashboardWindow()
     {
-        Icon = new WindowIcon(new Bitmap(AssetLoader.Open(new Uri("avares://AvaloniaApp/Assets/icon.png"))));
+        using var logoStream = AssetLoader.Open(new Uri("avares://AvaloniaApp/Assets/bpnv-convenience-store-logo.png"));
+        var logo = new Bitmap(logoStream);
+        if (OperatingSystem.IsWindows())
+        {
+            using var iconStream = AssetLoader.Open(new Uri("avares://AvaloniaApp/Assets/icon.ico"));
+            Icon = new WindowIcon(iconStream);
+        }
+        else
+        {
+            Icon = new WindowIcon(logo);
+        }
         Title = "BPNV Convenience Store - Sales & Inventory";
         WindowState = WindowState.Maximized;
         Width = 1280;
@@ -76,11 +86,19 @@ public class DashboardWindow : Window
         _brandSubtitle.BindResource(TextBlock.ForegroundProperty, "SidebarForeground");
         var brandTitle = new TextBlock { Text = "BPNV STORE", FontSize = 19, FontWeight = FontWeight.Bold };
         brandTitle.BindResource(TextBlock.ForegroundProperty, "Primary");
+        var brandLogo = new Image { Source = logo, Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center };
+        RenderOptions.SetBitmapInterpolationMode(brandLogo, BitmapInterpolationMode.HighQuality);
         _brandPanel = new StackPanel
         {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Children = { brandTitle, _brandSubtitle }
+            Children =
+            {
+                brandLogo,
+                new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { brandTitle, _brandSubtitle } }
+            }
         };
 
         _toggleIcon = new AnimatedMenuIcon { Width = 20, Height = 20 };

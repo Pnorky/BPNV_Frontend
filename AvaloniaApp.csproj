@@ -32,7 +32,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\icon.png" />
+    <AvaloniaResource Include="Assets\bpnv-convenience-store-logo.png" />
+    <AvaloniaResource Include="Assets\icon.ico" />
     <AvaloniaResource Include="Assets\index.css" />
     <AvaloniaResource Include="Assets\petron-corporation-logo-png_seeklogo-472322.png" />
     <EmbeddedResource Include="Assets\petron-corporation-logo-png_seeklogo-472322.png" />

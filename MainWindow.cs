@@ -21,7 +21,17 @@ public class MainWindow : Window
     public MainWindow()
     {
         Title = "Login - BPNV Convenience Store";
-        Icon = new WindowIcon(new Bitmap(AssetLoader.Open(new Uri("avares://AvaloniaApp/Assets/icon.png"))));
+        using var logoStream = AssetLoader.Open(new Uri("avares://AvaloniaApp/Assets/bpnv-convenience-store-logo.png"));
+        var logo = new Bitmap(logoStream);
+        if (OperatingSystem.IsWindows())
+        {
+            using var iconStream = AssetLoader.Open(new Uri("avares://AvaloniaApp/Assets/icon.ico"));
+            Icon = new WindowIcon(iconStream);
+        }
+        else
+        {
+            Icon = new WindowIcon(logo);
+        }
         Width = 440;
         Height = 440;
         MinWidth = 400;
@@ -35,31 +45,33 @@ public class MainWindow : Window
         username.Bind(TextBox.TextProperty, new Binding(nameof(MainViewModel.Username)));
         username.BindResource(BackgroundProperty, "Card");
         username.BindResource(ForegroundProperty, "Foreground");
+        username.BindResource(TextBox.PlaceholderForegroundProperty, "MutedForeground");
 
         var password = new TextBox { Name = "PasswordBox", PlaceholderText = "Enter password", PasswordChar = '*' };
         password.Bind(TextBox.TextProperty, new Binding(nameof(MainViewModel.Password)));
         password.BindResource(BackgroundProperty, "Card");
         password.BindResource(ForegroundProperty, "Foreground");
+        password.BindResource(TextBox.PlaceholderForegroundProperty, "MutedForeground");
 
         var hiddenIcon = new LucideIcon
         {
             Kind = LucideIconKind.EyeOff,
             Width = 20,
             Height = 20,
-            Foreground = Brushes.Black,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
+        hiddenIcon.BindResource(ForegroundProperty, "MutedForeground");
         hiddenIcon.Classes.Add("password-hidden");
         var visibleIcon = new LucideIcon
         {
             Kind = LucideIconKind.Eye,
             Width = 20,
             Height = 20,
-            Foreground = Brushes.Black,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
+        visibleIcon.BindResource(ForegroundProperty, "MutedForeground");
         visibleIcon.Classes.Add("password-visible");
         var passwordToggle = new ToggleButton
         {
@@ -130,6 +142,7 @@ public class MainWindow : Window
         newPassword.Bind(TextBox.TextProperty, new Binding(nameof(MainViewModel.NewPassword)));
         newPassword.BindResource(BackgroundProperty, "Card");
         newPassword.BindResource(ForegroundProperty, "Foreground");
+        newPassword.BindResource(TextBox.PlaceholderForegroundProperty, "MutedForeground");
 
         var confirmPassword = new TextBox
         {
@@ -139,6 +152,7 @@ public class MainWindow : Window
         confirmPassword.Bind(TextBox.TextProperty, new Binding(nameof(MainViewModel.ConfirmPassword)));
         confirmPassword.BindResource(BackgroundProperty, "Card");
         confirmPassword.BindResource(ForegroundProperty, "Foreground");
+        confirmPassword.BindResource(TextBox.PlaceholderForegroundProperty, "MutedForeground");
 
         var changePassword = new Button
         {
@@ -181,6 +195,15 @@ public class MainWindow : Window
         };
         passwordChangePanel.Bind(Visual.IsVisibleProperty, new Binding(nameof(MainViewModel.RequiresPasswordChange)));
 
+        var brandLogo = new Image
+        {
+            Source = logo,
+            Width = 64,
+            Height = 64,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        RenderOptions.SetBitmapInterpolationMode(brandLogo, BitmapInterpolationMode.HighQuality);
+
         var heading = new TextBlock
         {
             Text = "BPNV CONVENIENCE STORE",
@@ -213,7 +236,7 @@ public class MainWindow : Window
                 Spacing = 8,
                 Children =
                 {
-                    heading, subtitle, signInPanel, passwordChangePanel, status
+                    brandLogo, heading, subtitle, signInPanel, passwordChangePanel, status
                 }
             }
         };
