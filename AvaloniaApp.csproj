@@ -8,6 +8,8 @@
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <Product>BPNV Convenience Store</Product>
+    <AssemblyTitle>$(Product)</AssemblyTitle>
     <AssemblyName>AvaloniaApp</AssemblyName>
     <RootNamespace>AvaloniaApp</RootNamespace>
     <DefaultItemExcludes>$(DefaultItemExcludes);AvaloniaApp.Tests\**</DefaultItemExcludes>
