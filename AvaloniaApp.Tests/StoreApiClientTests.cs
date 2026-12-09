@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AvaloniaApp.Services;
 using AvaloniaApp.ViewModels;
 
@@ -55,26 +57,42 @@ public sealed class StoreApiClientTests
             };
         });
         await auth.LoginAsync("admin", "password");
-        var viewModel = new OilServicesViewModel(new StoreApiClient(auth), new TestNotificationService())
-        {
-            CustomerSuppliedLaborPrice = 500, StoreProductLaborPrice = 501, TransmissionDialysisPrice = 1500
-        };
+        var viewModel = new OilServicesViewModel(new StoreApiClient(auth), new TestNotificationService());
 
+        Assert.AreEqual("Rates not set up", viewModel.SavedRateStatus);
+        Assert.IsFalse(viewModel.HasUnsavedRates);
+        Assert.AreEqual("—", viewModel.CustomerSuppliedPreview);
+        Assert.AreEqual($"₱{0m:N2}", viewModel.StoreProductPreview);
+        viewModel.CustomerSuppliedLaborPrice = 500;
+        viewModel.StoreProductLaborPrice = 501;
+        viewModel.TransmissionDialysisPrice = 1500;
+        Assert.IsTrue(viewModel.HasUnsavedRates);
         Assert.IsFalse(viewModel.TryPrepareSave(out _));
         viewModel.StoreProductLaborPrice = 250;
         Assert.IsTrue(viewModel.TryPrepareSave(out var initial));
         await viewModel.SaveAsync(initial);
         Assert.AreEqual(0UL, writes.Single().ExpectedVersion);
+        Assert.IsFalse(viewModel.HasUnsavedRates);
+        StringAssert.StartsWith(viewModel.SavedRateStatus, "Version 3");
+        viewModel.TransmissionDialysisPrice = -1;
+        Assert.AreEqual("—", viewModel.DialysisPreview);
+        viewModel.TransmissionDialysisPrice = 1500;
+        Assert.IsFalse(viewModel.HasUnsavedRates);
         viewModel.TransmissionDialysisPrice = 1600;
+        Assert.AreEqual($"₱{1600m:N2}", viewModel.DialysisPreview);
         Assert.IsTrue(viewModel.TryPrepareSave(out var edit));
         await viewModel.SaveAsync(edit);
         Assert.AreEqual(3UL, writes[1].ExpectedVersion);
         Assert.AreEqual(1600m, viewModel.TransmissionDialysisPrice);
         Assert.IsFalse(viewModel.CanEditRates);
+        Assert.IsTrue(viewModel.HasUnsavedRates);
+        Assert.IsTrue(viewModel.ShowPricingPreview);
+        Assert.AreEqual("Saved version unavailable", viewModel.SavedRateStatus);
 
         await viewModel.LoadCommand.ExecuteAsync(null);
         Assert.AreEqual(1500m, viewModel.TransmissionDialysisPrice);
         Assert.IsTrue(viewModel.CanEditRates);
+        Assert.IsFalse(viewModel.HasUnsavedRates);
     }
 
     [TestMethod]
@@ -113,6 +131,176 @@ public sealed class StoreApiClientTests
 
         Assert.IsFalse(viewModel.IsBusy);
         Assert.IsTrue(viewModel.CanEditRates);
+    }
+
+    [TestMethod]
+    public async Task RunningBalancesLoadsAllActivityAndSupportsSearchingUsedPlates()
+    {
+        var id = Guid.NewGuid();
+        var firstActivity = new DateTime(2026, 9, 30, 16, 0, 0, DateTimeKind.Utc);
+        var balance = new CustomerRunningBalanceResponse(id, "ACCT-001", "Maria Santos", true, 0, 320, 50, 270,
+            firstActivity, null, firstActivity, ["ABC 123"]);
+        var empty = new CustomerRunningBalanceResponse(Guid.NewGuid(), "ACCT-002", "Empty Account", true, 0, 0, 0, 0,
+            null, null, VehiclesUsed: []);
+        var paths = new List<string>();
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            paths.Add(request.RequestUri.PathAndQuery);
+            if (request.RequestUri.AbsolutePath.EndsWith("/running-balances")) return Json(new[] { balance, empty });
+            return Json(new CustomerLedgerPageResponse(balance with { VehiclesUsed = null }, [], 1, 10, 0));
+        });
+        await auth.LoginAsync("admin", "password");
+        var model = new CustomerRunningBalancesViewModel(new StoreApiClient(auth), new TestNotificationService());
+
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.HasCount(2, model.Rows);
+        model.NonzeroOnly = true;
+        Assert.HasCount(1, model.Rows);
+        model.Search = "abc 123";
+        model.SelectedAccount = model.Rows.Single();
+        var ledger = model.CreateLedger();
+        Assert.IsNotNull(ledger);
+        await ledger.ReloadCommand.ExecuteAsync(null);
+
+        Assert.AreEqual(270m, ledger.Summary.ClosingBalance);
+        Assert.AreEqual("/api/customer-statements/running-balances", paths[0]);
+        StringAssert.Contains(paths[1], $"{id}/statement-ledger?fromDate=2026-10-01&toDate=");
+    }
+
+    [TestMethod]
+    public async Task LedgerAppliesCompletePeriodFromPageOneAndOnlyEnablesExportForLoadedDates()
+    {
+        var account = new CustomerRunningBalanceResponse(Guid.NewGuid(), "ACCT-001", "Sample Customer", true,
+            0, 320, 50, 270, null, null);
+        var queries = new List<string>();
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            queries.Add(request.RequestUri.Query);
+            var page = request.RequestUri.Query.Contains("&page=2&") ? 2 : 1;
+            return Json(new CustomerLedgerPageResponse(account, [], page, 10, 15));
+        });
+        await auth.LoginAsync("admin", "password");
+        var ledger = new CustomerLedgerViewModel(new StoreApiClient(auth), new TestNotificationService(), account,
+            new(2026, 9, 1), new(2026, 10, 31));
+
+        Assert.IsFalse(ledger.CanExport);
+        await ledger.ReloadCommand.ExecuteAsync(null);
+        Assert.IsTrue(ledger.CanExport);
+        await ledger.NextCommand.ExecuteAsync(null);
+        Assert.AreEqual(2, ledger.Page);
+
+        ledger.FromDate = StoreDateTime.AtStoreMidnight(new DateTime(2026, 10, 1));
+        ledger.ToDate = null;
+        Assert.IsFalse(ledger.CanApplyPeriod);
+        Assert.IsFalse(ledger.CanExport);
+        await ledger.ApplyPeriodCommand.ExecuteAsync(null);
+        Assert.HasCount(2, queries);
+
+        ledger.ToDate = StoreDateTime.AtStoreMidnight(new DateTime(2026, 10, 31));
+        Assert.IsTrue(ledger.CanApplyPeriod);
+        Assert.IsFalse(ledger.CanExport);
+        await ledger.ApplyPeriodCommand.ExecuteAsync(null);
+
+        Assert.AreEqual("?fromDate=2026-10-01&toDate=2026-10-31&page=1&pageSize=10", queries[^1]);
+        Assert.AreEqual(1, ledger.Page);
+        Assert.IsTrue(ledger.CanExport);
+    }
+
+    [TestMethod]
+    public async Task OilServiceEstimateSendsIdsAndReplacesStaleQuotesWhenDraftChanges()
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-001", "Maria Santos", null, null, null, null,
+            true, 1, 0, null, true, true, new(ApiOilServiceDiscountType.Percentage, ApiOilServiceDiscountScope.ServiceOnly, 10, "Approved"));
+        var vehicle = new CustomerVehicleResponse(Guid.NewGuid(), customer.Id, "ABC 123", null, true, 1);
+        OilServiceQuoteRequest? written = null;
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            if (request.RequestUri.AbsolutePath.EndsWith("/vehicles")) return Json(new[] { vehicle });
+            Assert.AreEqual("/api/oil-services/quote", request.RequestUri.AbsolutePath);
+            written = request.Content!.ReadFromJsonAsync<OilServiceQuoteRequest>(jsonOptions).GetAwaiter().GetResult();
+            return Json(new OilServiceQuoteResponse(ApiOilServicePricingMode.DialysisIncludesChangeOil, 1500, 150, 0, 1500,
+                150, 1350, true, []));
+        });
+        await auth.LoginAsync("admin", "password");
+        var model = new OilServiceEstimateViewModel(new StoreApiClient(auth))
+        {
+            SelectedCustomer = customer, SelectedVehicle = vehicle, ServiceType = ApiOilServiceType.TransmissionDialysis
+        };
+        await model.PreviewCommand.ExecuteAsync(null);
+
+        Assert.IsNotNull(written);
+        Assert.AreEqual(vehicle.Id, written.CustomerVehicleId);
+        Assert.AreEqual(customer.DefaultServiceDiscount, written.Discount);
+        Assert.AreEqual(1350m, model.Quote?.Total);
+        model.ServiceType = ApiOilServiceType.ChangeOil;
+        Assert.IsFalse(model.HasQuote);
+    }
+
+    [TestMethod]
+    public async Task OilServiceQuickCreateOffersExistingAccountForDuplicatePlate()
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-001", "Maria Santos", null, null, null, null,
+            true, 1, 0, null);
+        var (auth, _) = Client(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            Assert.AreEqual(HttpMethod.Get, request.Method);
+            Assert.AreEqual("/api/customers", request.RequestUri.AbsolutePath);
+            StringAssert.Contains(Uri.UnescapeDataString(request.RequestUri.Query), "plateOrUnit=ABC 123");
+            return Json(new CustomerPageResponse([customer], 1, 100, 1));
+        });
+        await auth.LoginAsync("admin", "password");
+        var model = new OilServiceEstimateViewModel(new StoreApiClient(auth))
+        {
+            NewCustomerName = "Would be a duplicate", NewPhone = "0123456", NewPlate = " ABC 123 "
+        };
+        await model.CreateCustomerAndVehicleCommand.ExecuteAsync(null);
+        Assert.AreEqual(customer, model.Customers.Single());
+        StringAssert.Contains(model.Message, "already exists");
+    }
+
+    [TestMethod]
+    public async Task OilServicePurchaseOrderRetriesTheSameDraftAfterAnUncertainResult()
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-001", "Maria Santos", null, null, null, null,
+            true, 1, 0, null, true);
+        var vehicle = new CustomerVehicleResponse(Guid.NewGuid(), customer.Id, "ABC 123", null, true, 1);
+        var writes = new List<string>();
+        var (auth, _) = Client(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            if (path.EndsWith("/vehicles")) return Json(new[] { vehicle });
+            if (path.EndsWith("/quote"))
+                return Json(new OilServiceQuoteResponse(ApiOilServicePricingMode.CustomerSupplied, 500, 0, 0, 500, 0, 500, true, []));
+            Assert.AreEqual("/api/oil-services/jobs", path);
+            writes.Add(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            if (writes.Count == 1) throw new HttpRequestException("No response");
+            var job = new OilServiceJobSummaryResponse(Guid.NewGuid(), "SVC-001", customer.Name, customer.AccountNumber,
+                vehicle.PlateOrUnitNumber, "PO-001", ApiOilServiceType.ChangeOil, ApiOilServicePricingMode.CustomerSupplied,
+                ApiCustomerAccountChargeStatus.Posted, 500, 0, 500, "Admin", DateTime.UtcNow);
+            return Json(new OilServiceJobDetailsResponse(job, "CCHG-001", null, null, null, null, true, null, [], []));
+        });
+        await auth.LoginAsync("admin", "password");
+        var model = new OilServiceEstimateViewModel(new StoreApiClient(auth))
+        {
+            SelectedCustomer = customer, SelectedVehicle = vehicle, PurchaseOrderNumber = "PO-001"
+        };
+        await model.PreviewCommand.ExecuteAsync(null);
+        Assert.IsTrue(model.TryPreparePurchaseOrder(out var first));
+        await model.PostPurchaseOrderAsync(first);
+        Assert.IsTrue(model.IsDraftLocked);
+        Assert.IsTrue(model.TryPreparePurchaseOrder(out var retry));
+        Assert.AreEqual(first.IdempotencyKey, retry.IdempotencyKey);
+        await model.PostPurchaseOrderAsync(retry);
+        Assert.IsFalse(model.IsDraftLocked);
+        Assert.AreEqual(writes[0], writes[1]);
+        StringAssert.Contains(model.Message, "SVC-001");
     }
 
     [TestMethod]

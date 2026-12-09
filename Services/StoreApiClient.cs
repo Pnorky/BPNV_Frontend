@@ -242,6 +242,44 @@ public sealed class StoreApiClient(AuthApiClient authClient)
             ("fromDate", fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             ("toDate", toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)))), cancellationToken);
 
+    public Task<IReadOnlyList<CustomerRunningBalanceResponse>> GetRunningBalancesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<CustomerRunningBalanceResponse>>(() =>
+            new HttpRequestMessage(HttpMethod.Get, "api/customer-statements/running-balances"), cancellationToken);
+
+    public Task<OilServiceQuoteResponse> QuoteOilServiceAsync(OilServiceQuoteRequest request,
+        CancellationToken cancellationToken = default) =>
+        SendJsonAsync<OilServiceQuoteResponse, OilServiceQuoteRequest>(HttpMethod.Post, "api/oil-services/quote", request,
+            cancellationToken);
+
+    public Task<OilServiceJobDetailsResponse> CreateOilServicePurchaseOrderAsync(CreateOilServicePurchaseOrderRequest request,
+        CancellationToken cancellationToken = default) =>
+        SendJsonAsync<OilServiceJobDetailsResponse, CreateOilServicePurchaseOrderRequest>(HttpMethod.Post,
+            "api/oil-services/jobs", request, cancellationToken);
+
+    public Task<OilServiceJobPageResponse> GetOilServiceJobsAsync(string? search, DateOnly? from, DateOnly? to,
+        ApiCustomerAccountChargeStatus? status, int page, int pageSize, CancellationToken cancellationToken = default) =>
+        SendAsync<OilServiceJobPageResponse>(() => new HttpRequestMessage(HttpMethod.Get, WithQuery("api/oil-services/jobs",
+            ("search", search), ("fromDate", Date(from)), ("toDate", Date(to)), ("status", status?.ToString()),
+            ("page", page.ToString(CultureInfo.InvariantCulture)), ("pageSize", pageSize.ToString(CultureInfo.InvariantCulture)))),
+            cancellationToken);
+
+    public Task<OilServiceJobDetailsResponse> GetOilServiceJobAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SendAsync<OilServiceJobDetailsResponse>(() => new HttpRequestMessage(HttpMethod.Get, $"api/oil-services/jobs/{id}"),
+            cancellationToken);
+
+    public Task<OilServiceJobDetailsResponse> VoidOilServiceJobAsync(Guid id, string reason, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<OilServiceJobDetailsResponse, VoidCustomerAccountChargeRequest>(HttpMethod.Post,
+            $"api/oil-services/jobs/{id}/void", new(reason), cancellationToken);
+
+    public Task<CustomerLedgerPageResponse> GetCustomerLedgerAsync(Guid customerId, DateOnly fromDate, DateOnly toDate,
+        int page, int pageSize, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerLedgerPageResponse>(() => new HttpRequestMessage(HttpMethod.Get,
+            WithQuery($"api/customers/{customerId}/statement-ledger",
+                ("fromDate", fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                ("toDate", toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                ("page", page.ToString(CultureInfo.InvariantCulture)),
+                ("pageSize", pageSize.ToString(CultureInfo.InvariantCulture)))), cancellationToken);
+
     public Task<ProductResponse> CreateProductAsync(
         CreateProductRequest request,
         CancellationToken cancellationToken = default) =>

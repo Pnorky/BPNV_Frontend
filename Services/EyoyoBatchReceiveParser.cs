@@ -148,7 +148,7 @@ public sealed partial class EyoyoBatchReceiveParser
             if (!TryParseStoreExpiry(columns[4].Trim(), out expiresAtUtc))
             {
                 issues.Add(Issue("invalidExpiry", "expiresAtUtc", sourceRecord,
-                    $"Record {sourceRecord}: expiry must use yyyy-MM-dd or yyyy-MM-dd HH:mm."));
+                    $"Record {sourceRecord}: enter an expiry date such as 2026-10-01, or include a time such as 2026-10-01 6:30 PM."));
                 valid = false;
             }
         }
@@ -197,7 +197,7 @@ public sealed partial class EyoyoBatchReceiveParser
     private static bool TryParseStoreExpiry(string value, out DateTimeOffset? expiresAtUtc)
     {
         expiresAtUtc = null;
-        var formats = new[] { "yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-dd H:mm" };
+        var formats = new[] { "yyyy-MM-dd", "yyyy-MM-dd h:mm tt", "yyyy-MM-dd hh:mm tt", "yyyy-MM-dd HH:mm", "yyyy-MM-dd H:mm" };
         if (!DateTime.TryParseExact(value, formats, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var local)) return false;
         if (value.Length == 10) local = local.Date.AddDays(1).AddTicks(-1);

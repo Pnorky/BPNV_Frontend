@@ -139,7 +139,7 @@ public sealed class ShadcnDateTimePicker : Grid
 
         _timeError = new TextBlock
         {
-            Text = "Enter a valid time, such as 9:05 AM or 21:05.",
+            Text = ShadcnTimePicker.ValidationMessage,
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false

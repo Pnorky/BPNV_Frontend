@@ -113,11 +113,14 @@ public sealed class CustomerAccountsView : UserControl
         var fields = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,2*,2*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 10, RowSpacing = 10,
+            RowDefinitions = new RowDefinitions("Auto,4,Auto,10,Auto,4,Auto"),
+            ColumnSpacing = 10,
             Children =
             {
-                Field("ACCOUNT NUMBER (AUTO-GENERATED)", account), At(Field("CUSTOMER NAME", name), 1), At(Field("BILLING ADDRESS", address), 2),
-                At(Field("CONTACT PERSON", contact), row: 1), At(Field("PHONE", phone), 1, 1), At(Field("EMAIL", email), 2, 1)
+                Muted("ACCOUNT NUMBER (AUTO-GENERATED)"), At(Muted("CUSTOMER NAME"), 1), At(Muted("BILLING ADDRESS"), 2),
+                At(account, row: 2), At(name, 1, 2), At(address, 2, 2),
+                At(Muted("CONTACT PERSON"), row: 4), At(Muted("PHONE"), 1, 4), At(Muted("EMAIL"), 2, 4),
+                At(contact, row: 6), At(phone, 1, 6), At(email, 2, 6)
             }
         };
         var save = new ActionButton("", ActionButtonVariant.Primary);
@@ -178,7 +181,7 @@ public sealed class CustomerAccountsView : UserControl
             Children =
             {
                 new Separator(), Heading("Oil Service policy"),
-                Muted("A customer account does not automatically qualify for purchase-order billing."),
+                Muted("Choose how this customer is billed for Oil Services. If they can use a purchase order, turn on purchase-order billing below."),
                 PolicyCheck("Allow purchase-order billing for Oil Services", nameof(CustomerAccountsViewModel.AllowPurchaseOrders)),
                 PolicyCheck("Waive Change Oil labor (Transmission Dialysis fee still applies)", nameof(CustomerAccountsViewModel.FreeChangeOilLabor)),
                 PolicyCheck("Use a default service discount", nameof(CustomerAccountsViewModel.HasDefaultServiceDiscount)),

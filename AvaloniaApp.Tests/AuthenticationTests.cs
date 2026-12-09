@@ -176,7 +176,11 @@ public sealed class AuthenticationTests
             }
             if (item.Tag == "OilServices") Assert.IsInstanceOfType<OilServicesViewModel>(viewModel.CurrentPage);
             if (item.Tag == "CustomerAccountCharges") Assert.IsInstanceOfType<CustomerAccountChargesViewModel>(viewModel.CurrentPage);
-            if (item.Tag == "StatementOfAccount") Assert.IsInstanceOfType<StatementOfAccountViewModel>(viewModel.CurrentPage);
+            if (item.Tag == "StatementOfAccount")
+            {
+                var statement = Assert.IsInstanceOfType<StatementOfAccountViewModel>(viewModel.CurrentPage);
+                Assert.AreEqual(role == "Admin", statement.RunningBalances is not null);
+            }
             if (item.Tag == "CustomerPayment")
             {
                 var payment = Assert.IsInstanceOfType<CustomerPaymentViewModel>(viewModel.CurrentPage);

@@ -1258,6 +1258,7 @@ public sealed record CashierShiftSessionResponse(
     public string ActualRemittanceDisplay => CashierShiftFormatting.Money(ActualRemittance);
     public string VarianceDisplay => CashierShiftFormatting.SignedMoney(Variance);
     public bool IsEmergencySelfOpened => Origin == ApiCashierShiftSessionOrigin.EmergencySelfOpened;
+    public string EmergencyOpenedAtDisplay => EmergencyOpenedAtUtc is { } openedAt ? StoreDateTime.FormatUtc(openedAt) : "";
     public string OriginDisplay => Origin switch
     {
         ApiCashierShiftSessionOrigin.DailyReplacement => "Daily replacement",

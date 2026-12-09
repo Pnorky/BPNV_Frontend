@@ -44,53 +44,179 @@ public sealed class OilServicesView : UserControl
         };
         editor.Bind(IsEnabledProperty, new Binding(nameof(OilServicesViewModel.CanEditRates)));
 
-        var version = Text("");
-        version.Bind(TextBlock.TextProperty, new Binding(nameof(OilServicesViewModel.VersionDisplay)));
-        version.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.VersionDisplay))
+        var rateCard = Card(new StackPanel
         {
-            Converter = Avalonia.Data.Converters.StringConverters.IsNotNullOrEmpty
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Classes = { "h2" }, Text = "Service rates" },
+                Text("Set the labor rates in Philippine pesos. Changes apply only to future service jobs."),
+                editor,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { save, reload } }
+            }
         });
-        var status = Text("");
-        status.VerticalAlignment = VerticalAlignment.Center;
-        status.Bind(TextBlock.TextProperty, new Binding(nameof(OilServicesViewModel.StatusMessage)));
+        var previewCard = PricingPreview();
+        Grid.SetRow(previewCard, 1);
+        var cards = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            RowSpacing = 16,
+            ColumnSpacing = 16,
+            Children = { rateCard, previewCard }
+        };
+        var sideBySide = false;
+        cards.SizeChanged += (_, args) =>
+        {
+            var wide = args.NewSize.Width >= 860;
+            if (sideBySide == wide) return;
 
+            sideBySide = wide;
+            cards.ColumnDefinitions = new ColumnDefinitions(wide ? "3*,2*" : "*");
+            cards.RowDefinitions = new RowDefinitions(wide ? "Auto" : "Auto,Auto");
+            Grid.SetColumn(previewCard, wide ? 1 : 0);
+            Grid.SetRow(previewCard, wide ? 0 : 1);
+        };
+
+        var savedStatus = Text("");
+        savedStatus.FontWeight = FontWeight.SemiBold;
+        savedStatus.Bind(TextBlock.TextProperty, new Binding(nameof(OilServicesViewModel.SavedRateStatus)));
+        var status = Text("");
+        status.Bind(TextBlock.TextProperty, new Binding(nameof(OilServicesViewModel.StatusMessage)));
+        status.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground"));
         var saving = new Loader { Width = 48, VerticalAlignment = VerticalAlignment.Center };
         saving.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.IsSavingRates)));
         Grid.SetColumn(saving, 1);
 
+        var statusBanner = new Border
+        {
+            Padding = new Thickness(16, 12),
+            CornerRadius = new CornerRadius(7),
+            Child = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                ColumnSpacing = 12,
+                Children =
+                {
+                    new StackPanel { Spacing = 4, Children = { savedStatus, status } },
+                    saving
+                }
+            }
+        };
+        statusBanner.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary"));
+        var settings = new ScrollViewer
+        {
+            Content = new StackPanel
+            {
+                Margin = new Thickness(0, 16, 0, 24), Spacing = 16, MaxWidth = 1180,
+                Children = { statusBanner, cards }
+            }
+        };
+        var estimate = new OilServiceEstimateView();
+        estimate.Bind(DataContextProperty, new Binding(nameof(OilServicesViewModel.Estimate)));
+        var history = new OilServiceHistoryView();
+        history.Bind(DataContextProperty, new Binding(nameof(OilServicesViewModel.History)));
+        var historyTab = new TabItem { Header = "History", Content = history };
+        var tabs = new TabControl
+        {
+            Margin = new Thickness(30, 12, 30, 0),
+            Items =
+            {
+                new TabItem { Header = "Rate Settings", Content = settings },
+                new TabItem { Header = "New Job", Content = estimate },
+                historyTab
+            }
+        };
+        tabs.SelectionChanged += (_, args) =>
+        {
+            if (!ReferenceEquals(args.Source, tabs) || DataContext is not OilServicesViewModel viewModel) return;
+            if (ReferenceEquals(tabs.SelectedItem, historyTab) && !viewModel.History.IsBusy)
+                viewModel.History.LoadCommand.Execute(null);
+        };
+        Content = tabs;
+    }
+
+    private static Border PricingPreview()
+    {
+        var unsavedText = new TextBlock { Text = "Unsaved", FontWeight = FontWeight.SemiBold };
+        unsavedText.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("AccentForeground"));
+        var unsaved = new Border
+        {
+            Padding = new Thickness(8, 4),
+            CornerRadius = new CornerRadius(5),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = unsavedText
+        };
+        unsaved.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Accent"));
+        unsaved.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.HasUnsavedRates)));
+        Grid.SetColumn(unsaved, 1);
+
+        var amounts = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                PreviewRow("Change Oil · customer-supplied materials", nameof(OilServicesViewModel.CustomerSuppliedPreview)),
+                PreviewRow("Change Oil · store products used", nameof(OilServicesViewModel.StoreProductPreview)),
+                PreviewRow("Transmission Dialysis", nameof(OilServicesViewModel.DialysisPreview))
+            }
+        };
+        amounts.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.ShowPricingPreview)));
+
+        var note = Text("The dialysis fee already includes Change Oil labor. Store products are priced separately.");
+        note.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground"));
+        return Card(new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                    ColumnSpacing = 8,
+                    Children = { new TextBlock { Classes = { "h2" }, Text = "Pricing preview" }, unsaved }
+                },
+                Text("See how your edits affect service fees before saving."),
+                amounts,
+                note
+            }
+        });
+    }
+
+    private static Border PreviewRow(string label, string path)
+    {
+        var amount = Text("");
+        amount.FontWeight = FontWeight.SemiBold;
+        amount.VerticalAlignment = VerticalAlignment.Center;
+        amount.TextAlignment = TextAlignment.Right;
+        amount.Bind(TextBlock.TextProperty, new Binding(path));
+        Grid.SetColumn(amount, 1);
+
+        var row = new Border
+        {
+            Padding = new Thickness(12, 10),
+            CornerRadius = new CornerRadius(7),
+            Child = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                ColumnSpacing = 12,
+                Children = { Text(label), amount }
+            }
+        };
+        row.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary"));
+        return row;
+    }
+
+    private static Border Card(Control content)
+    {
         var card = new Border
         {
             Classes = { "theme-card" },
             Padding = new Thickness(20),
-            Child = new StackPanel
-            {
-                Spacing = 12,
-                Children =
-                {
-                    new TextBlock { Classes = { "h2" }, Text = "Service rates" },
-                    Text("Set the labor rates in Philippine pesos. Changes apply only to future service jobs."),
-                    version,
-                    editor,
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { save, reload } }
-                }
-            }
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = content
         };
         card.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Card"));
-        var statusBanner = new Border
-        {
-            Padding = new Thickness(12, 8),
-            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Children = { status, saving } }
-        };
-        statusBanner.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary"));
-        Content = new ScrollViewer
-        {
-            Content = new StackPanel
-            {
-                Margin = new Thickness(30), Spacing = 14, MaxWidth = 720,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Children = { statusBanner, card }
-            }
-        };
+        return card;
     }
 
     private static Control RateField(string label, string path)

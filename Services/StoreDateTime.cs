@@ -18,6 +18,9 @@ public static class StoreDateTime
     public static string FormatUtc(DateTime value) =>
         ToStoreTimeFromUtc(value).ToString(TimestampFormat, CultureInfo.InvariantCulture);
 
+    public static string FormatCompactUtc(DateTime value) =>
+        ToStoreTimeFromUtc(value).ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture);
+
     public static string FormatEvent(DateTime value) =>
         ToStoreTime(value).ToString(TimestampFormat, CultureInfo.InvariantCulture);
 

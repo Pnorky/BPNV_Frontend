@@ -108,7 +108,6 @@ public class PagedTable : UserControl
 
         _backgroundPanel = new StackPanel
         {
-            MinWidth = IsMobilePlatform ? 0 : MinTableWidth,
             Background = TableBackground,
             Children = { HeaderGrid, RowsPanel, LoadingPanel }
         };
@@ -438,21 +437,23 @@ public class PagedTable : UserControl
         {
             var definition = Columns[index];
             HeaderGrid.ColumnDefinitions.Add(new ColumnDefinition(definition.Width));
-            if (!definition.IsSortable && definition.HorizontalAlignment is HorizontalAlignment.Center or HorizontalAlignment.Right)
+            if (!definition.IsSortable)
             {
-                var textAlignment = definition.HorizontalAlignment == HorizontalAlignment.Center
-                    ? TextAlignment.Center
-                    : TextAlignment.Right;
                 var header = new TextBlock
                 {
                     Text = definition.Header,
                     Foreground = HeaderForeground,
                     FontSize = 12,
                     FontWeight = FontWeight.SemiBold,
-                    TextAlignment = textAlignment,
+                    TextAlignment = definition.HorizontalAlignment switch
+                    {
+                        HorizontalAlignment.Center => TextAlignment.Center,
+                        HorizontalAlignment.Right => TextAlignment.Right,
+                        _ => TextAlignment.Left
+                    },
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Center,
-                     Margin = new Thickness(8, 10)
+                    Margin = new Thickness(8, 10)
                 };
                 Grid.SetColumn(header, index);
                 HeaderGrid.Children.Add(header);
@@ -462,8 +463,7 @@ public class PagedTable : UserControl
             {
                 Content = BuildHeaderContent(definition, definition.Header),
                 Foreground = HeaderForeground,
-                IsEnabled = definition.IsSortable,
-                 Padding = new Thickness(8, 10),
+                Padding = new Thickness(8, 10),
                 HorizontalAlignment = definition.HorizontalAlignment == HorizontalAlignment.Right
                     ? HorizontalAlignment.Right
                     : HorizontalAlignment.Stretch,
@@ -643,8 +643,8 @@ public class PagedTable : UserControl
             Foreground = RowForeground,
             FontSize = 13,
             VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            TextTrimming = wrap ? Avalonia.Media.TextTrimming.None : Avalonia.Media.TextTrimming.CharacterEllipsis,
+            TextWrapping = wrap || column.WrapText ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            TextTrimming = wrap || column.WrapText ? TextTrimming.None : TextTrimming.CharacterEllipsis,
             ClipToBounds = true,
             Margin = wrap ? new Thickness(0) : new Thickness(8, 0),
             HorizontalAlignment = column.HorizontalAlignment,

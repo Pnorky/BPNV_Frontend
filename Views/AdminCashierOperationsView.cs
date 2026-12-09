@@ -349,7 +349,7 @@ public sealed class AdminCashierOperationsView : UserControl
                 Section("Assignment origin", "How this work period was opened.", MetadataGrid(
                     ("ORIGIN", "Detail.Session.OriginDisplay", null),
                     ("EMERGENCY REASON", "Detail.Session.EmergencyReason", null),
-                    ("EMERGENCY OPENED", "Detail.Session.EmergencyOpenedAtUtc", "{0:g}"))),
+                    ("EMERGENCY OPENED", "Detail.Session.EmergencyOpenedAtDisplay", null))),
                 Section("Cash position", "Expected and actual cash movement for this work period.", MetadataGrid(
                     ("OPENING FLOAT", "Detail.Session.OpeningCashFloat", "₱{0:N2}"),
                     ("EXPECTED TERMINAL CASH", "Detail.Session.ExpectedTerminalCash", "₱{0:N2}"),

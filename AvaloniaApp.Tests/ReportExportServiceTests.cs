@@ -9,6 +9,34 @@ namespace AvaloniaApp.Tests;
 public sealed class ReportExportServiceTests
 {
     [TestMethod]
+    public void CustomerStatementExcelUsesSavedTotalsAndPaymentReference()
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-001", "Maria Santos", null, null, null, null,
+            true, 1, 270, null);
+        var date = new DateOnly(2026, 10, 31);
+        var time = new DateTime(2026, 10, 31, 5, 0, 0, DateTimeKind.Utc);
+        var statement = new CustomerStatementResponse(customer, date.AddDays(-30), date, time, 200, 120, 50, 270,
+            [new(ApiCustomerStatementSourceType.ManualCharge, Guid.NewGuid(), Guid.NewGuid(), time,
+                "Oil", "REF-001", null, 2, "Bottle", 60, 0, 120)],
+            [new(Guid.NewGuid(), "CPAY-1", customer.Id, 50, ApiCustomerPaymentMethod.Check, null, null,
+                "Bank", "CHK-001", null, Guid.NewGuid(), "Cashier", null, time)]);
+        using var output = new MemoryStream();
+        ReportExportService.ExportCustomerStatementExcel(statement, output);
+        output.Position = 0;
+        using var workbook = new XLWorkbook(output);
+        Assert.AreEqual(270d, workbook.Worksheet("Summary").Cell("B7").GetDouble());
+        Assert.AreEqual(120d, workbook.Worksheet("Charges").Cell("I2").GetDouble());
+        Assert.AreEqual("CHK-001", workbook.Worksheet("Payments").Cell("D2").GetString());
+        Assert.AreEqual(50d, workbook.Worksheet("Payments").Cell("E2").GetDouble());
+        foreach (var sheet in new[] { "Charges", "Payments" })
+        {
+            var timestamp = workbook.Worksheet(sheet).Cell("A2");
+            Assert.AreEqual(new DateTime(2026, 10, 31, 13, 0, 0), timestamp.GetDateTime());
+            Assert.AreEqual(StoreDateTime.ExcelTimestampFormat, timestamp.Style.DateFormat.Format);
+        }
+    }
+
+    [TestMethod]
     public void ExcelExportUsesApiReportSnapshot()
     {
         using var output = new MemoryStream();

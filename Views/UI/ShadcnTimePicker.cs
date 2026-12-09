@@ -12,7 +12,7 @@ public sealed class ShadcnTimePicker : TextBox
         AvaloniaProperty.Register<ShadcnTimePicker, TimeSpan?>(
             nameof(SelectedTime), defaultBindingMode: BindingMode.TwoWay, enableDataValidation: true);
 
-    private const string ValidationMessage = "Enter a valid time, such as 9:05 AM or 21:05.";
+    internal const string ValidationMessage = "Enter a valid time, such as 9:05 AM or 9:05 PM.";
     private bool _updatingText;
     private bool _updatingValue;
 

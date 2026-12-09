@@ -83,7 +83,7 @@ public sealed class CustomerAccountChargesView : UserControl
         var addFuel = Button("Add fuel", "AddSelectedFuelCommand");
         addProduct.VerticalAlignment = VerticalAlignment.Bottom;
         addFuel.VerticalAlignment = VerticalAlignment.Bottom;
-        var linkedItems = Card(new StackPanel
+        var linkedItems = new StackPanel
         {
             Spacing = 12,
             Children =
@@ -105,7 +105,7 @@ public sealed class CustomerAccountChargesView : UserControl
                     }
                 }
             }
-        });
+        };
 
         var addLine = Button("Add manual line", "AddLineCommand");
         var lineHeading = new Grid
@@ -130,7 +130,8 @@ public sealed class CustomerAccountChargesView : UserControl
                 At(new StackPanel { Spacing = 2, Children = { Muted("CHARGE TOTAL"), total } }, 1), At(save, 2)
             }
         };
-        var form = Card(new StackPanel { Spacing = 16, Children = { header, linkedItems, lineHeading, lines, summary } });
+        var divider = Resource(new Border { Height = 1 }, Border.BackgroundProperty, "Border");
+        var form = Card(new StackPanel { Spacing = 16, Children = { header, linkedItems, divider, lineHeading, lines, summary } });
 
         var table = new PagedTable
         {

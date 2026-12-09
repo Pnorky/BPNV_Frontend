@@ -115,7 +115,7 @@ public static class SampleData
         new() { Icon = "ArrowLeftRight", Text = "Stock Activity", Tag = "InventoryMovements", IsChild = true },
         new() { Icon = "Landmark", Text = "Customer Accounts", Tag = "CustomerAccounts", Group = "Accounts Receivable" },
         new() { Icon = "FilePlus", Text = "Add Account Charge", Tag = "CustomerAccountCharges" },
-        new() { Icon = "FileText", Text = "Create SOA", Tag = "StatementOfAccount" },
+        new() { Icon = "FileText", Text = "Statements of Account", Tag = "StatementOfAccount" },
         new() { Icon = "CircleDollarSign", Text = "Enter Payment", Tag = "CustomerPayment" },
         new() { Icon = "Wrench", Text = "Oil Services", Tag = "OilServices", Group = "Services" },
         new() { Icon = "HandCoins", Text = "Employee Balances", Tag = "EmployeeBalances", Group = "Employee Accounts" },

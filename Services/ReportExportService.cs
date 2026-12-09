@@ -429,6 +429,67 @@ public static class ReportExportService
         workbook.SaveAs(output);
     }
 
+    public static void ExportCustomerStatementExcel(CustomerStatementResponse statement, Stream output)
+    {
+        using var workbook = new XLWorkbook();
+        var summary = workbook.Worksheets.Add("Summary");
+        summary.Cell("A1").Value = statement.Customer.Name;
+        summary.Cell("B1").Value = statement.Customer.AccountNumber;
+        summary.Cell("A2").Value = $"Statement period: {statement.FromDate:yyyy-MM-dd} to {statement.ToDate:yyyy-MM-dd}";
+        var totals = new (string Label, decimal Amount)[]
+        {
+            ("Previous balance", statement.PreviousBalance), ("Current charges", statement.TotalCurrentCharges),
+            ("Period payments", statement.TotalPeriodPayments), ("Closing balance", statement.TotalBalance)
+        };
+        for (var index = 0; index < totals.Length; index++)
+        {
+            summary.Cell(index + 4, 1).Value = totals[index].Label;
+            summary.Cell(index + 4, 2).Value = totals[index].Amount;
+        }
+        summary.Range("B4:B7").Style.NumberFormat.Format = "₱#,##0.00";
+        summary.Columns().AdjustToContents();
+
+        var charges = workbook.Worksheets.Add("Charges");
+        string[] chargeHeaders = ["Date", "Particular", "Invoice / reference", "Plate / unit", "Quantity", "Unit",
+            "Unit price", "Discount", "Net amount"];
+        WriteHeaders(charges, chargeHeaders);
+        var row = 2;
+        foreach (var line in statement.Charges)
+        {
+            charges.Cell(row, 1).Value = StoreDateTime.ToStoreTimeFromUtc(line.ChargedAtUtc);
+            charges.Cell(row, 2).Value = line.Particular;
+            charges.Cell(row, 3).Value = line.InvoiceOrReference;
+            charges.Cell(row, 4).Value = line.PlateOrUnitNumber ?? "";
+            charges.Cell(row, 5).Value = line.Quantity;
+            charges.Cell(row, 6).Value = line.Unit;
+            charges.Cell(row, 7).Value = line.UnitPrice;
+            charges.Cell(row, 8).Value = line.DiscountAmount;
+            charges.Cell(row, 9).Value = line.NetAmount;
+            row++;
+        }
+        charges.Column(1).Style.DateFormat.Format = StoreDateTime.ExcelTimestampFormat;
+        charges.Range($"G2:I{Math.Max(2, row - 1)}").Style.NumberFormat.Format = "₱#,##0.00";
+        StyleDataSheet(charges, chargeHeaders.Length, row - 1);
+
+        var payments = workbook.Worksheets.Add("Payments");
+        string[] paymentHeaders = ["Date", "Payment number", "Method", "Receipt / reference", "Amount"];
+        WriteHeaders(payments, paymentHeaders);
+        row = 2;
+        foreach (var payment in statement.Payments)
+        {
+            payments.Cell(row, 1).Value = StoreDateTime.ToStoreTimeFromUtc(payment.PaidAtUtc);
+            payments.Cell(row, 2).Value = payment.PaymentNumber;
+            payments.Cell(row, 3).Value = payment.PaymentMethod.ToString();
+            payments.Cell(row, 4).Value = payment.ReceiptNumber ?? payment.ReferenceNumber ?? payment.CheckNumber ?? "";
+            payments.Cell(row, 5).Value = payment.Amount;
+            row++;
+        }
+        payments.Column(1).Style.DateFormat.Format = StoreDateTime.ExcelTimestampFormat;
+        payments.Column(5).Style.NumberFormat.Format = "₱#,##0.00";
+        StyleDataSheet(payments, paymentHeaders.Length, row - 1);
+        workbook.SaveAs(output);
+    }
+
     public static void ExportSalesAccountabilityPdf(SalesAccountabilityReportResponse report, Stream output)
     {
         var dateChunks = report.Dates.Chunk(7).ToArray();

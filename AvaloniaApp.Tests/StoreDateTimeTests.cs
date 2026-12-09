@@ -14,6 +14,16 @@ public sealed class StoreDateTimeTests
     }
 
     [TestMethod]
+    [DataRow(4, "Aug 26, 2025 12:00 PM")]
+    [DataRow(16, "Aug 27, 2025 12:00 AM")]
+    public void CompactManilaTimestampDistinguishesNoonAndMidnight(int utcHour, string expected)
+    {
+        var utc = new DateTime(2025, 8, 26, utcHour, 0, 0, DateTimeKind.Utc);
+
+        Assert.AreEqual(expected, StoreDateTime.FormatCompactUtc(utc));
+    }
+
+    [TestMethod]
     public void PreservesLegacyUnspecifiedWallClockTime()
     {
         var legacy = new DateTime(2025, 8, 26, 8, 0, 0, DateTimeKind.Unspecified);

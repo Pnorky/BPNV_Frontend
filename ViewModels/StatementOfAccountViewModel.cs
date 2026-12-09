@@ -24,12 +24,21 @@ public partial class StatementOfAccountViewModel : ObservableObject
     public string CurrentChargesDisplay => $"₱{Statement?.TotalCurrentCharges ?? 0:N2}";
     public string PeriodPaymentsDisplay => $"₱{Statement?.TotalPeriodPayments ?? 0:N2}";
     public string TotalBalanceDisplay => $"₱{Statement?.TotalBalance ?? 0:N2}";
+    public CustomerRunningBalancesViewModel? RunningBalances { get; }
 
-    public StatementOfAccountViewModel(StoreApiClient api, INotificationService notifications)
+    public StatementOfAccountViewModel(StoreApiClient api, INotificationService notifications, bool canViewRunningBalances = false)
     {
         _api = api;
         _notifications = notifications;
-        _ = LoadCustomersAsync();
+        if (canViewRunningBalances)
+        {
+            RunningBalances = new(api, notifications);
+            _ = RunningBalances.LoadCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            _ = LoadCustomersAsync();
+        }
     }
 
     partial void OnSelectedCustomerChanged(CustomerResponse? value) => Invalidate();

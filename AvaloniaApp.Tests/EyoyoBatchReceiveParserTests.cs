@@ -103,10 +103,13 @@ public sealed class EyoyoBatchReceiveParserTests
     }
 
     [TestMethod]
-    public void ParsesStoreExpiryWithoutPersistingLotCodes()
+    [DataRow("18:30")]
+    [DataRow("6:30 PM")]
+    [DataRow("06:30 PM")]
+    public void ParsesStoreExpiryWithoutPersistingLotCodes(string localTime)
     {
         var result = _parser.Parse(
-            "Supplier A\t0001\t2\tLOT-A\t2026-10-01 18:30\n" +
+            $"Supplier A\t0001\t2\tLOT-A\t2026-10-01 {localTime}\n" +
             "Supplier A\t0001\t3\tLOT-B\t2026-10-01");
 
         Assert.IsTrue(result.IsValid);
@@ -121,7 +124,7 @@ public sealed class EyoyoBatchReceiveParserTests
     public void ParsesContinuousFiveColumnRecordsWithoutLotCodes()
     {
         var result = _parser.Parse(
-            "Supplier A\t0001\t2\tLOT-A\t2026-10-01 18:30\t" +
+            "Supplier A\t0001\t2\tLOT-A\t2026-10-01 6:30 PM\t" +
             "Supplier A\t0001\t3\tLOT-B\t2026-10-02");
 
         Assert.IsTrue(result.IsValid);

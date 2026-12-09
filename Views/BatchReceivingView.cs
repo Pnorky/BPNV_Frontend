@@ -62,7 +62,7 @@ public sealed class BatchReceivingView : UserControl
             MinHeight = 170,
             MaxHeight = 300,
             VerticalContentAlignment = VerticalAlignment.Top,
-            PlaceholderText = "Supplier library<Tab>Barcode<Tab>Quantity<Tab>Lot (optional)<Tab>Expiry yyyy-MM-dd HH:mm (optional)<Enter>"
+            PlaceholderText = "Supplier library<Tab>Barcode<Tab>Quantity<Tab>Lot (optional)<Tab>Expiry e.g. 2026-10-01 6:30 PM (optional)<Enter>"
         };
         capture.Classes.Add("form-input");
         capture.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);

@@ -67,7 +67,7 @@ The Accounts Receivable area includes:
 
 - **Customer Accounts**: automatically generated account numbers, editable customer details, active/inactive status, and any number of associated vehicles or equipment units.
 - **Add Account Charge**: one charge may combine catalog products, tracked fuel, and manual lines. Product prices, available Display stock, and current fuel prices are server-authoritative.
-- **Create SOA**: generates a Statement of Account for a selected customer and date range, with PDF and Excel export.
+- **Statements of Account**: admins use the running balances list to open a customer ledger and export an SOA as PDF or Excel for any date range, with a Last month shortcut. Other authorized roles can preview and export a PDF statement for a selected customer and date range.
 - **Enter Payment**: records customer payments and allocates them to the oldest outstanding sources first.
 
 Selecting a customer opens a details dialog containing the customer record and all historical vehicle records. Inactive vehicles remain visible for audit history but cannot be selected for new charges.
@@ -105,7 +105,7 @@ The product catalog can generate or replace unit barcodes and export printable C
 
 SKU, category, and unit are required. Merchandise requires a piece barcode; Consumables and Supplies may leave it blank. Barcode values are stored as text so leading zeroes are preserved.
 
-Single receiving captures lot code, Philippine received/prepared and optional production timestamps, plus required expiry/discard date and time for perishable products. Batch receiving accepts optional fourth and fifth tab-separated columns for lot code and Philippine expiry (`yyyy-MM-dd` or `yyyy-MM-dd HH:mm`); different lot/expiry combinations remain distinct backend records.
+Single receiving captures lot code, Philippine received/prepared and optional production timestamps, plus required expiry/discard date and time for perishable products. Batch receiving accepts optional fourth and fifth tab-separated columns for lot code and Philippine expiry (for example, `2026-10-01` or `2026-10-01 6:30 PM`). Existing 24-hour scanner exports are still accepted; different lot/expiry combinations remain distinct backend records.
 
 ## Persistence
 

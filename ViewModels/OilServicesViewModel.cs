@@ -11,23 +11,45 @@ public partial class OilServicesViewModel : ObservableObject
 
     private readonly StoreApiClient _api;
     private readonly INotificationService _notifications;
+    private (decimal CustomerSupplied, decimal StoreProduct, decimal Dialysis) _savedRates;
 
-    [ObservableProperty] private decimal _customerSuppliedLaborPrice;
-    [ObservableProperty] private decimal _storeProductLaborPrice;
-    [ObservableProperty] private decimal _transmissionDialysisPrice;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CustomerSuppliedPreview), nameof(HasUnsavedRates), nameof(ShowPricingPreview))]
+    private decimal _customerSuppliedLaborPrice;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StoreProductPreview), nameof(HasUnsavedRates), nameof(ShowPricingPreview))]
+    private decimal _storeProductLaborPrice;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DialysisPreview), nameof(HasUnsavedRates), nameof(ShowPricingPreview))]
+    private decimal _transmissionDialysisPrice;
     [ObservableProperty] private string _statusMessage = "Loading Oil Service rates...";
-    [ObservableProperty] private string _versionDisplay = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates))] private bool _isLoadingRates;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SavedRateStatus))] private string _versionDisplay = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates), nameof(SavedRateStatus), nameof(ShowPricingPreview))]
+    private bool _isLoadingRates;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates))] private bool _isSavingRates;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRates))] private ulong? _expectedVersion;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRates), nameof(SavedRateStatus), nameof(ShowPricingPreview))]
+    private ulong? _expectedVersion;
 
     public bool IsBusy => IsLoadingRates || IsSavingRates;
     public bool CanEditRates => !IsBusy && ExpectedVersion.HasValue;
+    public bool HasUnsavedRates => (CustomerSuppliedLaborPrice, StoreProductLaborPrice, TransmissionDialysisPrice) != _savedRates;
+    public bool ShowPricingPreview => !IsLoadingRates && (ExpectedVersion.HasValue || HasUnsavedRates);
+    public string SavedRateStatus => IsLoadingRates ? "Checking saved rates…" : ExpectedVersion switch
+    {
+        0 => "Rates not set up",
+        null => "Saved version unavailable",
+        _ => VersionDisplay
+    };
+
+    public string CustomerSuppliedPreview => FormatPreviewRate(CustomerSuppliedLaborPrice);
+    public string StoreProductPreview => FormatPreviewRate(StoreProductLaborPrice, allowZero: true);
+    public string DialysisPreview => FormatPreviewRate(TransmissionDialysisPrice);
+    public OilServiceEstimateViewModel Estimate { get; }
+    public OilServiceHistoryViewModel History { get; }
 
     public OilServicesViewModel(StoreApiClient api, INotificationService notifications)
     {
         _api = api;
         _notifications = notifications;
+        Estimate = new(api);
+        History = new(api);
         _ = LoadAsync();
     }
 
@@ -47,6 +69,8 @@ public partial class OilServicesViewModel : ObservableObject
         catch (ApiClientException exception) when (exception.StatusCode == HttpStatusCode.NotFound &&
             exception.Problem?.Title == "Oil Service rates not configured")
         {
+            _savedRates = default;
+            OnPropertyChanged(nameof(HasUnsavedRates));
             ExpectedVersion = 0;
             StatusMessage = "Enter the initial rates for Change Oil and Transmission Dialysis.";
         }
@@ -97,12 +121,24 @@ public partial class OilServicesViewModel : ObservableObject
 
     private void Apply(OilServiceSettingsResponse settings)
     {
-        CustomerSuppliedLaborPrice = settings.ChangeOilCustomerSuppliedLaborPrice;
-        StoreProductLaborPrice = settings.ChangeOilStoreProductLaborPrice;
-        TransmissionDialysisPrice = settings.TransmissionDialysisServicePrice;
-        ExpectedVersion = settings.Version;
+        ApplyRates(settings.ChangeOilCustomerSuppliedLaborPrice, settings.ChangeOilStoreProductLaborPrice,
+            settings.TransmissionDialysisServicePrice);
         VersionDisplay = $"Version {settings.Version} · Updated {StoreDateTime.FormatUtc(settings.UpdatedAtUtc)}";
+        ExpectedVersion = settings.Version;
     }
+
+    private void ApplyRates(decimal customerSupplied, decimal storeProduct, decimal dialysis)
+    {
+        _savedRates = (customerSupplied, storeProduct, dialysis);
+        CustomerSuppliedLaborPrice = customerSupplied;
+        StoreProductLaborPrice = storeProduct;
+        TransmissionDialysisPrice = dialysis;
+        OnPropertyChanged(nameof(HasUnsavedRates));
+        OnPropertyChanged(nameof(ShowPricingPreview));
+    }
+
+    private static string FormatPreviewRate(decimal rate, bool allowZero = false) =>
+        IsRate(rate) && (allowZero || rate > 0) ? $"₱{rate:N2}" : "—";
 
     private static bool IsRate(decimal amount) => amount is >= 0 and <= MaximumRate && decimal.Round(amount, 2) == amount;
     private static bool IsApiFailure(Exception exception) => exception is ApiClientException or HttpRequestException or TaskCanceledException;
