@@ -9,7 +9,7 @@ namespace AvaloniaApp.ViewModels;
 public sealed record OilServiceEstimateProduct(Guid UnitId, string Name, int Count);
 public sealed record OilServiceEstimateMaterial(string Description, decimal Quantity, string Unit);
 
-public partial class OilServiceEstimateViewModel(StoreApiClient api) : ObservableObject
+public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canManageCustomers = true) : ObservableObject
 {
     private int _vehicleRequest;
     private int _draftVersion;
@@ -59,6 +59,7 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api) : Observabl
 
     public ObservableCollection<OilServiceEstimateProduct> Products { get; } = [];
     public ObservableCollection<OilServiceEstimateMaterial> Materials { get; } = [];
+    public bool CanManageCustomers { get; } = canManageCustomers;
     public bool HasQuote => Quote is not null;
     public bool ShowPurchaseOrder => Quote is { AllowPurchaseOrders: true, Total: > 0 };
     public bool IsDraftLocked => IsPosting || _pendingPurchaseOrder is not null;
@@ -73,12 +74,6 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api) : Observabl
     {
         SelectedVehicle = null;
         Vehicles = [];
-        var defaultDiscount = value?.DefaultServiceDiscount;
-        ApplyDiscount = defaultDiscount is not null;
-        DiscountType = defaultDiscount?.Type ?? ApiOilServiceDiscountType.Percentage;
-        DiscountScope = defaultDiscount?.Scope ?? ApiOilServiceDiscountScope.ServiceOnly;
-        DiscountValue = defaultDiscount?.Value ?? 0;
-        DiscountReason = defaultDiscount?.Reason;
         var request = ++_vehicleRequest;
         InvalidateQuote();
         if (value is not null) _ = LoadVehiclesAsync(value.Id, request);
@@ -155,9 +150,10 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api) : Observabl
     [RelayCommand]
     private void AddMaterial()
     {
-        if (string.IsNullOrWhiteSpace(MaterialDescription) || string.IsNullOrWhiteSpace(MaterialUnit) || MaterialQuantity <= 0)
+        if (string.IsNullOrWhiteSpace(MaterialDescription) || string.IsNullOrWhiteSpace(MaterialUnit) ||
+            MaterialQuantity is <= 0 or > 999999999999999.99m || decimal.Round(MaterialQuantity, 2) != MaterialQuantity)
         {
-            Message = "Enter a description, positive quantity, and unit for the customer material.";
+            Message = "Enter a description, a positive quantity with up to two decimal places, and a unit for the customer material.";
             return;
         }
         Materials.Add(new(MaterialDescription.Trim(), MaterialQuantity, MaterialUnit.Trim()));
@@ -235,6 +231,11 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api) : Observabl
             var details = await api.CreateOilServicePurchaseOrderAsync(request);
             _pendingPurchaseOrder = null;
             SelectedCustomer = null;
+            ApplyDiscount = false;
+            DiscountType = ApiOilServiceDiscountType.Percentage;
+            DiscountScope = ApiOilServiceDiscountScope.ServiceOnly;
+            DiscountValue = 0;
+            DiscountReason = null;
             Products.Clear();
             Materials.Clear();
             PurchaseOrderNumber = Odometer = JobNote = null;
@@ -300,6 +301,7 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api) : Observabl
 
     private async Task CreateVehicleForAsync(bool createCustomer)
     {
+        if (!CanManageCustomers) return;
         if (IsCreating) return;
         if (string.IsNullOrWhiteSpace(NewPlate))
         {

@@ -176,8 +176,8 @@ public sealed class UsersView : UserControl
         var description = Bound("", "Editor.Description", resource: "MutedForeground");
         description.TextWrapping = TextWrapping.Wrap;
 
-        var role = new ComboBox { ItemsSource = Enum.GetValues<ApiUserRole>(), Classes = { "form-select" } };
-        role.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("Editor.Role"));
+        var role = new SelectDropdown { ItemsSource = Enum.GetValues<ApiUserRole>() };
+        role.Bind(SelectDropdown.SelectedItemProperty, new Binding("Editor.Role"));
         var active = new CheckBox { Content = "Account is active" };
         active.Bind(ToggleButton.IsCheckedProperty, new Binding("Editor.IsActive"));
         active.Bind(Visual.IsVisibleProperty, new Binding("Editor.IsEditing"));

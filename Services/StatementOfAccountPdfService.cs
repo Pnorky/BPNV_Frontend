@@ -73,7 +73,7 @@ public static class StatementOfAccountPdfService
             HeaderCell(header.Cell(), "Date"); HeaderCell(header.Cell(), "Particular");
             HeaderCell(header.Cell(), "Invoice/Ref No"); HeaderCell(header.Cell(), "Plate No.");
             HeaderCell(header.Cell(), "Qty"); HeaderCell(header.Cell(), "Unit"); HeaderCell(header.Cell(), "Unit Price");
-            HeaderCell(header.Cell(), "Disc Amt"); HeaderCell(header.Cell(), "Net Amount");
+            HeaderCell(header.Cell(), "Discount"); HeaderCell(header.Cell(), "Net Amount");
         });
         if (charges.Count == 0)
         {
@@ -85,7 +85,7 @@ public static class StatementOfAccountPdfService
             Cell(table.Cell(), StoreDateTime.ToStoreTimeFromUtc(line.ChargedAtUtc).ToString("MM/dd/yyyy"), CellAlignment.Center);
             Cell(table.Cell(), line.Particular); Cell(table.Cell(), line.InvoiceOrReference, CellAlignment.Center);
             Cell(table.Cell(), line.PlateOrUnitNumber ?? "-", CellAlignment.Center);
-            Cell(table.Cell(), line.Quantity.ToString("N3"), CellAlignment.Right);
+            Cell(table.Cell(), line.Quantity.ToString("N2"), CellAlignment.Right);
             Cell(table.Cell(), line.Unit, CellAlignment.Center);
             Cell(table.Cell(), line.UnitPrice.ToString("N2"), CellAlignment.Right);
             Cell(table.Cell(), line.DiscountAmount.ToString("N2"), CellAlignment.Right);
@@ -95,7 +95,8 @@ public static class StatementOfAccountPdfService
 
     private static void Totals(IContainer container, CustomerStatementResponse value) => container.AlignRight().Width(310).Column(column =>
     {
-        SummaryRow(column, "Total Current Charges:", value.TotalCurrentCharges);
+        SummaryRow(column, "Period Discounts (Already Applied):", value.TotalPeriodDiscounts);
+        SummaryRow(column, "Net Current Charges:", value.TotalCurrentCharges);
         SummaryRow(column, "Previous Balance:", value.PreviousBalance);
         SummaryRow(column, "Payments for Period:", -value.TotalPeriodPayments);
         SummaryRow(column, "Total Balance:", value.TotalBalance, true);

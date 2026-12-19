@@ -22,6 +22,7 @@ public partial class StatementOfAccountViewModel : ObservableObject
     public bool HasStatement => Statement is not null;
     public string PreviousBalanceDisplay => $"₱{Statement?.PreviousBalance ?? 0:N2}";
     public string CurrentChargesDisplay => $"₱{Statement?.TotalCurrentCharges ?? 0:N2}";
+    public string PeriodDiscountsDisplay => $"₱{Statement?.TotalPeriodDiscounts ?? 0:N2}";
     public string PeriodPaymentsDisplay => $"₱{Statement?.TotalPeriodPayments ?? 0:N2}";
     public string TotalBalanceDisplay => $"₱{Statement?.TotalBalance ?? 0:N2}";
     public CustomerRunningBalancesViewModel? RunningBalances { get; }
@@ -49,6 +50,7 @@ public partial class StatementOfAccountViewModel : ObservableObject
         OnPropertyChanged(nameof(HasStatement));
         OnPropertyChanged(nameof(PreviousBalanceDisplay));
         OnPropertyChanged(nameof(CurrentChargesDisplay));
+        OnPropertyChanged(nameof(PeriodDiscountsDisplay));
         OnPropertyChanged(nameof(PeriodPaymentsDisplay));
         OnPropertyChanged(nameof(TotalBalanceDisplay));
     }

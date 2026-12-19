@@ -35,6 +35,26 @@ public sealed class CustomerAccountChargeLineViewModelTests
     }
 
     [TestMethod]
+    public void ManualQuantityRequiresAtMostTwoDecimalPlaces()
+    {
+        var line = new CustomerAccountChargeLineViewModel(() => { })
+        {
+            Particular = "Delivery fee",
+            Unit = "Job",
+            UnitPrice = 10m,
+            Quantity = 1.001m
+        };
+
+        Assert.AreEqual("0.00", line.QuantityFormat);
+        Assert.AreEqual(0.01m, line.QuantityIncrement);
+        Assert.IsFalse(line.IsValid);
+
+        line.Quantity = 1.01m;
+        Assert.IsTrue(line.IsValid);
+        Assert.AreEqual(10.10m, line.Amount);
+    }
+
+    [TestMethod]
     public void ManualPriceRejectsMoreThanThreeDecimalPlaces()
     {
         var line = new CustomerAccountChargeLineViewModel(() => { })
@@ -74,11 +94,13 @@ public sealed class CustomerAccountChargeLineViewModelTests
             Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid(), DateTime.UtcNow);
 
         var line = CustomerAccountChargeLineViewModel.Fuel(() => { }, fuel);
-        line.Quantity = 10;
+        line.Quantity = 10.001m;
+        Assert.IsFalse(line.IsValid);
 
+        line.Quantity = 10.01m;
         Assert.AreEqual(ApiCustomerAccountChargeLineSource.Fuel, line.SourceType);
         Assert.AreEqual("L", line.Unit);
-        Assert.AreEqual(883.30m, line.Amount);
+        Assert.AreEqual(884.18m, line.Amount);
         Assert.IsTrue(line.IsValid);
     }
 }

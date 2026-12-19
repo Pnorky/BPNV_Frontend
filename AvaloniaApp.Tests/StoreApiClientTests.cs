@@ -59,7 +59,7 @@ public sealed class StoreApiClientTests
         await auth.LoginAsync("admin", "password");
         var viewModel = new OilServicesViewModel(new StoreApiClient(auth), new TestNotificationService());
 
-        Assert.AreEqual("Rates not set up", viewModel.SavedRateStatus);
+        Assert.AreEqual("No rates saved", viewModel.SavedRateStatus);
         Assert.IsFalse(viewModel.HasUnsavedRates);
         Assert.AreEqual("—", viewModel.CustomerSuppliedPreview);
         Assert.AreEqual($"₱{0m:N2}", viewModel.StoreProductPreview);
@@ -73,7 +73,7 @@ public sealed class StoreApiClientTests
         await viewModel.SaveAsync(initial);
         Assert.AreEqual(0UL, writes.Single().ExpectedVersion);
         Assert.IsFalse(viewModel.HasUnsavedRates);
-        StringAssert.StartsWith(viewModel.SavedRateStatus, "Version 3");
+        StringAssert.StartsWith(viewModel.SavedRateStatus, "Last updated ");
         viewModel.TransmissionDialysisPrice = -1;
         Assert.AreEqual("—", viewModel.DialysisPreview);
         viewModel.TransmissionDialysisPrice = 1500;
@@ -87,7 +87,7 @@ public sealed class StoreApiClientTests
         Assert.IsFalse(viewModel.CanEditRates);
         Assert.IsTrue(viewModel.HasUnsavedRates);
         Assert.IsTrue(viewModel.ShowPricingPreview);
-        Assert.AreEqual("Saved version unavailable", viewModel.SavedRateStatus);
+        Assert.AreEqual("Saved rates unavailable", viewModel.SavedRateStatus);
 
         await viewModel.LoadCommand.ExecuteAsync(null);
         Assert.AreEqual(1500m, viewModel.TransmissionDialysisPrice);
@@ -231,11 +231,18 @@ public sealed class StoreApiClientTests
         {
             SelectedCustomer = customer, SelectedVehicle = vehicle, ServiceType = ApiOilServiceType.TransmissionDialysis
         };
+        Assert.IsFalse(model.ApplyDiscount);
+        model.ApplyDiscount = true;
+        model.DiscountType = ApiOilServiceDiscountType.Percentage;
+        model.DiscountScope = ApiOilServiceDiscountScope.ServiceOnly;
+        model.DiscountValue = 10;
+        model.DiscountReason = "Entered by cashier";
         await model.PreviewCommand.ExecuteAsync(null);
 
         Assert.IsNotNull(written);
         Assert.AreEqual(vehicle.Id, written.CustomerVehicleId);
-        Assert.AreEqual(customer.DefaultServiceDiscount, written.Discount);
+        Assert.AreEqual(new CustomerServiceDiscount(ApiOilServiceDiscountType.Percentage,
+            ApiOilServiceDiscountScope.ServiceOnly, 10, "Entered by cashier"), written.Discount);
         Assert.AreEqual(1350m, model.Quote?.Total);
         model.ServiceType = ApiOilServiceType.ChangeOil;
         Assert.IsFalse(model.HasQuote);
@@ -369,6 +376,46 @@ public sealed class StoreApiClientTests
     }
 
     [TestMethod]
+    public async Task CustomerCreationKeepsDraftOnFailureAndRefreshesWithoutSelectingNewRow()
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-001", "New customer", null, null, null, null, true, 1, 0m, null);
+        var rejectCreate = true;
+        var created = false;
+        var (auth, _) = Client(request =>
+        {
+            if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath == "/api/customers")
+            {
+                if (rejectCreate) return new HttpResponseMessage(HttpStatusCode.Forbidden);
+                created = true;
+                return Json(customer);
+            }
+
+            return request.RequestUri!.AbsolutePath switch
+            {
+                "/api/auth/login" => Json(Tokens("access", "refresh")),
+                "/api/customers" => Json(new CustomerPageResponse(created ? [customer] : [], 1, 100, created ? 1 : 0)),
+                "/api/customers/next-account-number" => Json(new NextCustomerAccountNumberResponse(created ? "ACCT-002" : "ACCT-001")),
+                _ => throw new InvalidOperationException($"Unexpected request: {request.RequestUri}")
+            };
+        });
+        await auth.LoginAsync("user", "password");
+        var viewModel = new CustomerAccountsViewModel(new StoreApiClient(auth), new TestNotificationService());
+        viewModel.CustomerName = customer.Name;
+
+        await viewModel.SaveCustomerCommand.ExecuteAsync(null);
+        Assert.IsFalse(created);
+        Assert.AreEqual(customer.Name, viewModel.CustomerName);
+        Assert.IsTrue(viewModel.CanSaveCustomer);
+
+        rejectCreate = false;
+        await viewModel.SaveCustomerCommand.ExecuteAsync(null);
+        Assert.AreEqual(customer.Id, viewModel.Customers.Single().Id);
+        Assert.AreEqual("ACCT-002", viewModel.AccountNumberDisplay);
+        Assert.AreEqual("", viewModel.CustomerName);
+        Assert.IsNull(viewModel.SelectedCustomer);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task CustomerEditorOnlySendsPolicyChangesForAdmin(bool isAdmin)
@@ -395,17 +442,14 @@ public sealed class StoreApiClientTests
         var viewModel = new CustomerAccountsViewModel(new StoreApiClient(auth), new TestNotificationService(),
             canManageCustomers: true, canManageServicePolicy: isAdmin);
         viewModel.SelectedCustomer = viewModel.Customers.Single();
-        Assert.IsTrue(viewModel.HasDefaultServiceDiscount);
-        Assert.AreEqual(10m, viewModel.ServiceDiscountValue);
 
         viewModel.CustomerName = "Updated customer";
         viewModel.AllowPurchaseOrders = false;
-        viewModel.HasDefaultServiceDiscount = false;
         await viewModel.SaveCustomerCommand.ExecuteAsync(null);
 
         Assert.IsNotNull(saved);
         Assert.AreEqual("Updated customer", saved.Name);
-        Assert.AreEqual(isAdmin, saved.ClearDefaultServiceDiscount);
+        Assert.IsFalse(saved.ClearDefaultServiceDiscount);
         Assert.AreEqual(isAdmin ? false : (bool?)null, saved.AllowPurchaseOrders);
         Assert.IsNull(saved.FreeChangeOilLabor);
         Assert.IsNull(saved.DefaultServiceDiscount);
@@ -1120,6 +1164,123 @@ public sealed class StoreApiClientTests
         Assert.IsNull(viewModel.Snapshot);
         Assert.AreEqual(0, viewModel.InventoryItems.Count);
         Assert.AreEqual("Reports unavailable.", viewModel.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task AccountChargeQueuesRapidScansAndAddsMeasuredFuel()
+    {
+        var unit = new ProductUnitResponse(Guid.NewGuid(), "10001", "piece", 1, 10, 9, true, true);
+        var product = new PosProductResponse(Guid.NewGuid(), "Supplier", "SKU", unit.Barcode, "Product",
+            "piece", 10, 9, 2, 0, [unit], unit);
+        var fuel = new FuelProductResponse(Guid.NewGuid(), "Diesel", 1, true, 80m,
+            DateTime.UtcNow, Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid(), DateTime.UtcNow);
+        var firstLookup = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scans = 0;
+        var handler = new AsyncStubHttpMessageHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/login")) return Task.FromResult(Json(Tokens("access", "refresh")));
+            if (path.EndsWith("/by-barcode/missing"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            if (path.Contains("/by-barcode/"))
+                return ++scans == 1 ? firstLookup.Task : Task.FromResult(Json(product));
+            return Task.FromResult(path switch
+            {
+                "/api/products/pos" => Json(new PagedResponse<PosProductResponse>([product], 1, 200, 1)),
+                "/api/fuels" => Json(new FuelProductPageResponse([fuel], 1, 100, 1)),
+                "/api/customers" => Json(new CustomerPageResponse([], 1, 100, 0)),
+                "/api/customer-account-charges" => Json(new CustomerAccountChargePageResponse([], 1, 20, 0)),
+                _ => throw new InvalidOperationException(path)
+            });
+        });
+        var auth = new AuthApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://test/") }, new AuthSession());
+        await auth.LoginAsync("cashier", "password");
+        var viewModel = new CustomerAccountChargesViewModel(new StoreApiClient(auth), new TestNotificationService(), canManageCharges: false);
+
+        viewModel.AddLineCommand.Execute(null);
+        Assert.IsEmpty(viewModel.Lines);
+        viewModel.ScannerText = "10001";
+        var first = viewModel.ScanBarcodeCommand.ExecuteAsync(null);
+        Assert.AreEqual("", viewModel.ScannerText);
+        viewModel.ScannerText = "10001";
+        var second = viewModel.ScanBarcodeCommand.ExecuteAsync(null);
+        Assert.AreEqual(1, scans);
+        firstLookup.SetResult(Json(product));
+        await Task.WhenAll(first, second);
+
+        Assert.AreEqual(2m, viewModel.Lines.Single().Quantity);
+        Assert.IsTrue(viewModel.Lines.Single().IsRecentlyScanned);
+        viewModel.ScannerText = "missing";
+        await viewModel.ScanBarcodeCommand.ExecuteAsync(null);
+        Assert.IsTrue(viewModel.ShowProductSearchFallback);
+        Assert.AreEqual("", viewModel.ScannerText);
+
+        viewModel.ScannerText = "10001";
+        await viewModel.ScanBarcodeCommand.ExecuteAsync(null);
+        Assert.AreEqual(2m, viewModel.Lines.Single().Quantity);
+        Assert.IsFalse(viewModel.ShowProductSearchFallback);
+        StringAssert.Contains(viewModel.StatusMessage, "Not enough Display stock");
+
+        viewModel.SelectedFuel = fuel;
+        viewModel.FuelLiters = 2.375m;
+        viewModel.AddSelectedFuelCommand.Execute(null);
+        Assert.IsFalse(viewModel.Lines.Any(line => line.FuelProductId == fuel.Id));
+        viewModel.FuelLiters = 2.37m;
+        viewModel.AddSelectedFuelCommand.Execute(null);
+        viewModel.SelectedFuel = fuel;
+        viewModel.FuelLiters = 0.13m;
+        viewModel.AddSelectedFuelCommand.Execute(null);
+        Assert.AreEqual(2.5m, viewModel.Lines.Single(line => line.FuelProductId == fuel.Id).Quantity);
+        Assert.AreEqual(220m, viewModel.Subtotal);
+    }
+
+    [TestMethod]
+    public async Task AccountChargeSaveCanOpenTheExactRecordInHistory()
+    {
+        var customer = new CustomerResponse(Guid.NewGuid(), "ACCT-1", "Customer", null, null, null, null, true, 1, 0, null);
+        var charge = new CustomerAccountChargeResponse(Guid.NewGuid(), "CCHG-000001", customer.Id, customer.AccountNumber,
+            customer.Name, null, null, DateOnly.FromDateTime(StoreDateTime.StoreToday), "REF-1", null, 75m, ApiCustomerAccountChargeStatus.Posted,
+            Guid.NewGuid(), "Admin", DateTime.UtcNow, null, null, null, null, [], 0, 75m, true);
+        string? historyQuery = null;
+        var (auth, _) = Client(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/login")) return Json(Tokens("access", "refresh"));
+            if (uri.AbsolutePath.EndsWith("/vehicles")) return Json(Array.Empty<CustomerVehicleResponse>());
+            if (uri.AbsolutePath == "/api/customer-account-charges")
+            {
+                historyQuery = uri.Query;
+                return Json(new CustomerAccountChargePageResponse(
+                    uri.Query.Contains($"search={charge.ChargeNumber}") ? [charge] : [], 1, 20, 1));
+            }
+            return uri.AbsolutePath switch
+            {
+                "/api/products/pos" => Json(new PagedResponse<PosProductResponse>([], 1, 200, 0)),
+                "/api/fuels" => Json(new FuelProductPageResponse([], 1, 100, 0)),
+                "/api/customers" => Json(new CustomerPageResponse([customer], 1, 100, 1)),
+                _ when request.Method == HttpMethod.Post && uri.AbsolutePath.EndsWith("/account-charges") => Json(charge),
+                _ => throw new InvalidOperationException(uri.AbsolutePath)
+            };
+        });
+        await auth.LoginAsync("admin", "password");
+        var viewModel = new CustomerAccountChargesViewModel(new StoreApiClient(auth), new TestNotificationService());
+        viewModel.SelectedCustomer = customer;
+        viewModel.AddLineCommand.Execute(null);
+        var line = viewModel.Lines.Single();
+        line.Particular = "Delivery";
+        line.Unit = "Job";
+        line.UnitPrice = 75m;
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(viewModel.HasSavedCharge);
+        StringAssert.Contains(viewModel.StatusMessage, "Charge saved · CCHG-000001 · ₱75.00");
+        await viewModel.ViewSavedChargeAsync();
+        StringAssert.Contains(historyQuery!, "search=CCHG-000001");
+        Assert.AreEqual(charge.Id, viewModel.SelectedCharge?.Id);
+
+        await viewModel.ClearHistoryFilterCommand.ExecuteAsync(null);
+        Assert.IsFalse(viewModel.HasHistoryFilter);
+        Assert.IsNull(viewModel.SelectedCharge);
     }
 
     [TestMethod]

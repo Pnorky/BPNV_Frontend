@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -20,9 +19,9 @@ internal sealed class OilServiceHistoryView : UserControl
         var period = new DateRangePicker { PlaceholderText = "All dates", MinWidth = 225 };
         period.Bind(DateRangePicker.StartDateProperty, TwoWay(nameof(OilServiceHistoryViewModel.FromDate)));
         period.Bind(DateRangePicker.EndDateProperty, TwoWay(nameof(OilServiceHistoryViewModel.ToDate)));
-        var status = new ComboBox { MinWidth = 110 };
-        status.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(OilServiceHistoryViewModel.Statuses)));
-        status.Bind(SelectingItemsControl.SelectedItemProperty, TwoWay(nameof(OilServiceHistoryViewModel.SelectedStatus)));
+        var status = new SelectDropdown { MinWidth = 130 };
+        status.Bind(SelectDropdown.ItemsSourceProperty, new Binding(nameof(OilServiceHistoryViewModel.Statuses)));
+        status.Bind(SelectDropdown.SelectedItemProperty, TwoWay(nameof(OilServiceHistoryViewModel.SelectedStatus)));
         var load = new ActionButton("Load jobs");
         load.Bind(Button.CommandProperty, new Binding(nameof(OilServiceHistoryViewModel.LoadCommand)));
         var details = new ActionButton("View job", ActionButtonVariant.Secondary);
@@ -62,7 +61,7 @@ internal sealed class OilServiceHistoryView : UserControl
         table.Columns.Add(CustomerRunningBalancesView.Money<OilServiceJobSummaryResponse>("GROSS", job => job.GrossTotal, false));
         table.Columns.Add(CustomerRunningBalancesView.Money<OilServiceJobSummaryResponse>("DISCOUNT", job => job.Discount, false));
         table.Columns.Add(CustomerRunningBalancesView.Money<OilServiceJobSummaryResponse>("TOTAL", job => job.Total, false));
-        table.Columns.Add(TextColumn("STATUS", job => job.StatusDisplay));
+        table.Columns.Add(PagedTableColumn.CreateStatus<OilServiceJobSummaryResponse>(job => job.StatusDisplay, new GridLength(125)));
         table.Columns.Add(TextColumn("CREATED BY", job => job.CreatedBy));
         Grid.SetRow(table, 1);
         Content = new Grid
@@ -85,7 +84,8 @@ internal sealed class OilServiceHistoryView : UserControl
         var content = new StackPanel { Margin = new Thickness(24), Spacing = 10 };
         content.Children.Add(new TextBlock { Classes = { "h2" }, Text = $"{job.JobNumber} · {job.ServiceDisplay}" });
         content.Children.Add(Text($"{job.CustomerName} · {job.AccountNumber} · {job.PlateOrUnitNumber} {details.VehicleDescription}".Trim()));
-        content.Children.Add(Text($"PO: {job.PurchaseOrderNumber} · Account charge: {details.ChargeNumber} · {job.StatusDisplay}"));
+        content.Children.Add(Text($"PO: {job.PurchaseOrderNumber} · Account charge: {details.ChargeNumber}"));
+        content.Children.Add(new StatusBadge { Status = job.StatusDisplay });
         content.Children.Add(Text($"Pricing: {job.PricingDisplay}"));
         content.Children.Add(Text($"Gross ₱{job.GrossTotal:N2} · Discount ₱{job.Discount:N2} · Net ₱{job.Total:N2}"));
         content.Children.Add(Text($"Recorded by {job.CreatedBy} · {StoreDateTime.FormatUtc(job.CreatedAtUtc)}"));
@@ -101,7 +101,7 @@ internal sealed class OilServiceHistoryView : UserControl
         {
             content.Children.Add(new TextBlock { Classes = { "h3" }, Text = "Customer-supplied materials" });
             foreach (var material in details.Materials)
-                content.Children.Add(Text($"{material.Description} · {material.Quantity:0.###} {material.Unit} · No charge"));
+                content.Children.Add(Text($"{material.Description} · {material.Quantity:0.##} {material.Unit} · No charge"));
         }
         if (details.CanVoid)
         {

@@ -272,21 +272,6 @@ public class App : Application
         AddStyle(x => x.OfType<Border>().Class("number-field-step").Class(":pointerover"),
             ResourceSetter(Border.BackgroundProperty, "Accent"));
 
-        AddStyle(x => x.OfType<ComboBox>().Class("form-select"),
-            new Setter(ComboBox.MinHeightProperty, 42d), new Setter(ComboBox.PaddingProperty, new Thickness(13, 7)),
-            new Setter(ComboBox.BorderThicknessProperty, new Thickness(1)),
-            new Setter(ComboBox.VerticalContentAlignmentProperty, Avalonia.Layout.VerticalAlignment.Center),
-            new Setter(ComboBox.CornerRadiusProperty, new CornerRadius(7)),
-            ResourceSetter(ComboBox.BackgroundProperty, "Card"), ResourceSetter(ComboBox.BorderBrushProperty, "Border"),
-            ResourceSetter(ComboBox.ForegroundProperty, "Foreground"));
-
-        AddStyle(x => x.OfType<ComboBox>().Class("form-select").Class(":pointerover"),
-            ResourceSetter(ComboBox.BorderBrushProperty, "Ring"));
-
-        AddStyle(x => x.OfType<ComboBox>().Class("form-select").Class(":focus"),
-            new Setter(ComboBox.BorderThicknessProperty, new Thickness(2)),
-            ResourceSetter(ComboBox.BorderBrushProperty, "Ring"));
-
         AddStyle(x => x.OfType<HomisIcon>().Class("form-input-icon"),
             ResourceSetter(HomisIcon.ForegroundProperty, "MutedForeground"));
 

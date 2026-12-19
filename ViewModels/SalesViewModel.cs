@@ -73,8 +73,15 @@ public partial class SalesViewModel : ObservableObject, IDisposable
     public bool IsEmployeeSale => SelectedCustomerType == ApiCustomerType.Employee;
     public bool IsRegularSale => !IsEmployeeSale;
     public ObservableCollection<ApiCartLine> Cart { get; } = [];
+    public TransactionDiscountViewModel Discount { get; } = new();
     public string CartSummary => Cart.Count == 0 ? "No units added" : $"{Cart.Sum(line => line.Count)} units / {Cart.Sum(line => line.BasePieceQuantity)} pieces";
-    public string TotalDisplay => $"₱{Cart.Sum(line => line.Amount):N2}";
+    public decimal Subtotal => Cart.Sum(line => line.Amount);
+    public decimal Total => Subtotal - Discount.Amount(Subtotal);
+    public string TotalDisplay => $"₱{Total:N2}";
+    public string DiscountSummary => Discount.ApplyDiscount
+        ? Discount.Validate(Subtotal) ?? $"Subtotal ₱{Subtotal:N2} · Discount ₱{Discount.Amount(Subtotal):N2}"
+        : "";
+    public bool ShowDiscountSummary => Discount.ApplyDiscount;
     public bool CanCheckout => _cashierShift?.CanCheckout == true;
     public bool ShowShiftGate => !CanCheckout;
     public string ShiftGateMessage => _cashierShift?.ErrorMessage ?? "Clock in to your assigned cashier shift before completing a sale.";
@@ -87,6 +94,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         _cashierShift = cashierShift;
         if (_cashierShift is not null) _cashierShift.PropertyChanged += OnCashierShiftChanged;
         Cart.CollectionChanged += OnCartChanged;
+        Discount.PropertyChanged += OnDiscountChanged;
         _ = LoadCatalogAsync();
     }
 
@@ -227,6 +235,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
     private void ClearSale()
     {
         Cart.Clear();
+        Discount.Clear();
         StatusMessage = "Sale cleared.";
         RequestScannerFocus();
     }
@@ -255,6 +264,12 @@ public partial class SalesViewModel : ObservableObject, IDisposable
             ShowError("Employee required", "Select the employee making this purchase before completing the sale.");
             return;
         }
+        if (Discount.Validate(Subtotal) is { } discountError)
+        {
+            ShowError("Check the discount", discountError);
+            return;
+        }
+        var discount = Discount.ToRequest();
 
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
         {
@@ -264,7 +279,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
 
         var payment = await new PaymentDialog(IsEmployeeSale)
         {
-            DataContext = new PaymentDialogViewModel(Cart.Sum(line => line.Amount), IsEmployeeSale)
+            DataContext = new PaymentDialogViewModel(Total, IsEmployeeSale)
         }.ShowDialog<PaymentDialogResult?>(owner);
         if (payment is null)
         {
@@ -280,7 +295,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         }
 
         _idempotencyKey ??= Guid.NewGuid();
-            StatusMessage = "Checking prices and stock, then completing the sale...";
+        StatusMessage = "Checking prices and stock, then completing the sale...";
         IsBusy = true;
         try
         {
@@ -294,9 +309,11 @@ public partial class SalesViewModel : ObservableObject, IDisposable
                 payment.EmployeePin,
                 payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomer?.Id : null,
                 payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomerVehicle?.Id : null,
-                payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomerVehicle?.PlateOrUnitNumber : null));
+                 payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomerVehicle?.PlateOrUnitNumber : null,
+                 discount));
             _suppressCartMutation = true;
             Cart.Clear();
+            Discount.Clear();
             _suppressCartMutation = false;
             _idempotencyKey = null;
             SelectedEmployee = null;
@@ -438,11 +455,18 @@ public partial class SalesViewModel : ObservableObject, IDisposable
     }
 
     private void OnCartLineChanged(object? sender, PropertyChangedEventArgs e) => NotifyCartTotals();
+    private void OnDiscountChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        MarkCartChanged();
+        NotifyCartTotals();
+    }
     private void MarkCartChanged() { if (!_suppressCartMutation) _idempotencyKey = null; }
     private void NotifyCartTotals()
     {
         OnPropertyChanged(nameof(CartSummary));
         OnPropertyChanged(nameof(TotalDisplay));
+        OnPropertyChanged(nameof(DiscountSummary));
+        OnPropertyChanged(nameof(ShowDiscountSummary));
     }
     private void RequestScannerFocus() => ScannerFocusRequested?.Invoke(this, EventArgs.Empty);
     private void OnCashierShiftChanged(object? sender, PropertyChangedEventArgs e)
@@ -456,6 +480,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         if (_cashierShift is not null) _cashierShift.PropertyChanged -= OnCashierShiftChanged;
         foreach (var line in Cart) line.PropertyChanged -= OnCartLineChanged;
         Cart.CollectionChanged -= OnCartChanged;
+        Discount.PropertyChanged -= OnDiscountChanged;
     }
     private void ShowError(string title, string message)
     {

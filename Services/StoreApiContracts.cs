@@ -296,17 +296,18 @@ public sealed record CreateCustomerAccountChargeLineRequest(string? Particular, 
     decimal? UnitPrice, Guid? ProductUnitId = null, Guid? FuelProductId = null);
 public sealed record CreateCustomerAccountChargeRequest(Guid IdempotencyKey, DateOnly ChargeDate,
     string InvoiceReference, Guid? CustomerVehicleId, string? Note,
-    IReadOnlyList<CreateCustomerAccountChargeLineRequest> Lines);
+    IReadOnlyList<CreateCustomerAccountChargeLineRequest> Lines, TransactionDiscountRequest? Discount = null);
 public sealed record VoidCustomerAccountChargeRequest(string Reason);
 public sealed record CustomerAccountChargeLineResponse(Guid Id, int LineNumber, string Particular,
     decimal Quantity, string Unit, decimal UnitPrice, decimal LineTotal,
     ApiCustomerAccountChargeLineSource SourceType = ApiCustomerAccountChargeLineSource.Manual,
     Guid? ProductId = null, Guid? ProductUnitId = null, Guid? FuelProductId = null,
-    string? Sku = null, string? Barcode = null, int? PiecesPerUnit = null, int? BasePieceQuantity = null)
+    string? Sku = null, string? Barcode = null, int? PiecesPerUnit = null, int? BasePieceQuantity = null,
+    decimal DiscountAmount = 0)
 {
     public string QuantityDisplay => SourceType == ApiCustomerAccountChargeLineSource.Product
         ? $"{Quantity:N0} {Unit}"
-        : $"{Quantity:N3} {Unit}";
+        : $"{Quantity:N2} {Unit}";
     public string UnitPriceDisplay => SourceType == ApiCustomerAccountChargeLineSource.Product
         ? $"₱{UnitPrice:N2}"
         : $"₱{UnitPrice:N3}";
@@ -318,11 +319,13 @@ public sealed record CustomerAccountChargeResponse(Guid Id, string ChargeNumber,
     ApiCustomerAccountChargeStatus Status, Guid CreatedByUserId, string CreatedByName, DateTime CreatedAtUtc,
     Guid? VoidedByUserId, string? VoidedByName, DateTime? VoidedAtUtc, string? VoidReason,
     IReadOnlyList<CustomerAccountChargeLineResponse> Lines, decimal AllocatedAmount, decimal OutstandingAmount,
-    bool CanVoid, bool IsIdempotentReplay = false)
+    bool CanVoid, bool IsIdempotentReplay = false, TransactionDiscountRequest? Discount = null)
 {
     public string ChargeDateDisplay => StoreDateTime.FormatDateOnly(ChargeDate);
     public string TotalDisplay => $"₱{Total:N2}";
     public string StatusDisplay => Status.ToString();
+    public string DiscountSummary => Discount is { } discount
+        ? $"Discount: ₱{Lines.Sum(line => line.DiscountAmount):N2} · {discount.Reason}" : "";
 }
 public sealed record CustomerAccountChargePageResponse(IReadOnlyList<CustomerAccountChargeResponse> Items,
     int Page, int PageSize, int TotalCount);
@@ -345,7 +348,10 @@ public sealed record CustomerStatementLineResponse(ApiCustomerStatementSourceTyp
 public sealed record CustomerStatementResponse(CustomerResponse Customer, DateOnly FromDate, DateOnly ToDate,
     DateTime GeneratedAtUtc, decimal PreviousBalance, decimal TotalCurrentCharges,
     decimal TotalPeriodPayments, decimal TotalBalance, IReadOnlyList<CustomerStatementLineResponse> Charges,
-    IReadOnlyList<CustomerPaymentResponse> Payments);
+    IReadOnlyList<CustomerPaymentResponse> Payments)
+{
+    public decimal TotalPeriodDiscounts => Charges.Sum(line => line.DiscountAmount);
+}
 
 public sealed record UserResponse(
     Guid Id,
@@ -940,6 +946,8 @@ public sealed record InventoryLotBalanceResponse(
 
 public sealed record CreateSaleLineRequest(Guid UnitId, int Count);
 
+public sealed record TransactionDiscountRequest(ApiOilServiceDiscountType Type, decimal Value, string Reason);
+
 public sealed record CreateSaleRequest(
     Guid IdempotencyKey,
     ApiCustomerType CustomerType,
@@ -950,7 +958,8 @@ public sealed record CreateSaleRequest(
     string? EmployeePin = null,
     Guid? CustomerId = null,
     Guid? CustomerVehicleId = null,
-    string? PlateOrUnitNumber = null);
+    string? PlateOrUnitNumber = null,
+    TransactionDiscountRequest? Discount = null);
 
 public sealed record SaleLineResponse(
     Guid Id,
@@ -964,7 +973,8 @@ public sealed record SaleLineResponse(
     int Count,
     int BasePieceQuantity,
     decimal UnitPrice,
-    decimal LineTotal);
+    decimal LineTotal,
+    decimal DiscountAmount = 0);
 
 public sealed record SaleResponse(
     Guid Id,
@@ -987,7 +997,8 @@ public sealed record SaleResponse(
     string? CustomerAccountNumber = null,
     string? CustomerName = null,
     Guid? CustomerVehicleId = null,
-    string? PlateOrUnitNumber = null)
+    string? PlateOrUnitNumber = null,
+    TransactionDiscountRequest? Discount = null)
 {
     public string SoldAtDisplay => StoreDateTime.FormatUtc(SoldAtUtc);
 }
@@ -1004,7 +1015,8 @@ public sealed record ReportSaleLineResponse(
     int Count,
     int BasePieceQuantity,
     decimal UnitPrice,
-    decimal LineTotal)
+    decimal LineTotal,
+    decimal DiscountAmount = 0)
 {
     public string UnitPriceDisplay => $"₱{UnitPrice:N2}";
     public string LineTotalDisplay => $"₱{LineTotal:N2}";
@@ -1027,7 +1039,8 @@ public sealed record ReportSaleResponse(
      Guid? ShiftSessionId = null,
      Guid? ShiftDefinitionId = null,
      string? ShiftName = null,
-     DateOnly? BusinessDate = null)
+     DateOnly? BusinessDate = null,
+     TransactionDiscountRequest? Discount = null)
 {
     public int ItemCount => Lines.Sum(line => line.BasePieceQuantity);
     public string PaymentMethodDisplay => PaymentMethod switch
@@ -1247,7 +1260,7 @@ public sealed record CashierShiftSessionResponse(
     Guid? EmergencyOpenedByUserId = null,
     DateTime? EmergencyOpenedAtUtc = null)
 {
-    public string StatusDisplay => Status == ApiCashierShiftSessionStatus.ClosedPendingRemittance ? "Pending Remittance" : Status.ToString();
+    public string StatusDisplay => CashierShiftFormatting.SessionStatus(Status);
     public string ScheduledDisplay => $"{StoreDateTime.FormatUtc(ScheduledStartAtUtc)} - {StoreDateTime.FormatUtc(ScheduledEndAtUtc)}";
     public string ActualDisplay => ClockedOutAtUtc is null ? $"{StoreDateTime.FormatUtc(ClockedInAtUtc)} - Active" : $"{StoreDateTime.FormatUtc(ClockedInAtUtc)} - {StoreDateTime.FormatUtc(ClockedOutAtUtc.Value)}";
     public string WorkedDisplay => WorkedMinutes is null
@@ -1355,6 +1368,8 @@ public static class CashierShiftFormatting
 {
     private static readonly string[] Days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     public static string FormatDays(byte mask) => mask == 127 ? "Every day" : string.Join(", ", Days.Where((_, index) => (mask & (1 << index)) != 0));
+    public static string SessionStatus(ApiCashierShiftSessionStatus status) =>
+        status == ApiCashierShiftSessionStatus.ClosedPendingRemittance ? "Pending Remittance" : status.ToString();
     public static string Money(decimal? value) => value is null ? "-" : $"₱{value:N2}";
     public static string SignedMoney(decimal? value) => value is null ? "-" : value > 0 ? $"+₱{value:N2}" : value < 0 ? $"-₱{Math.Abs(value.Value):N2}" : "₱0.00";
 }

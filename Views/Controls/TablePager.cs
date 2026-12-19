@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using AvaloniaApp.Views.UI;
 
 namespace AvaloniaApp.Views.Controls;
 
@@ -19,8 +20,8 @@ public class TablePager : UserControl
             Text = "Rows",
             VerticalAlignment = VerticalAlignment.Center
         }, TextBlock.ForegroundProperty, "MutedForeground"));
-        pageSize.Children.Add(Views.ViewCode.Bind(Views.ViewCode.Bind(new ComboBox { Width = 64 },
-            ComboBox.ItemsSourceProperty, "PageSizeOptions"), ComboBox.SelectedItemProperty, "SelectedPageSize", mode: Avalonia.Data.BindingMode.TwoWay));
+        pageSize.Children.Add(Views.ViewCode.Bind(Views.ViewCode.Bind(new SelectDropdown { MinWidth = 76, MinHeight = 34 },
+            SelectDropdown.ItemsSourceProperty, "PageSizeOptions"), SelectDropdown.SelectedItemProperty, "SelectedPageSize", mode: Avalonia.Data.BindingMode.TwoWay));
 
         var summaries = new StackPanel
         {

@@ -8,16 +8,21 @@ namespace AvaloniaApp.Converters;
 public class StatusToColorConverter : IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => FindBrush(ResourceKeys(value).Background, "#6B7280");
+
+    internal static (string Background, string Foreground) ResourceKeys(object? value)
     {
         var status = (value?.ToString() ?? "").Split(" · ", 2)[0];
-        var resourceKey = status.ToLowerInvariant() switch
+        return status.ToLowerInvariant() switch
         {
-            "admitted" or "active" or "in stock" or "paid" or "completed" or "scheduled" or "valid" => "SuccessGreen",
-            "outpatient" or "low stock" or "warning" or "partial" or "pending" => "Pending",
-            "er" or "stat" or "out of stock" or "critical" or "inactive" or "delinquent" or "invalid" => "DestructiveRed",
-            _ => "GrayBlue"
+            "admitted" or "active" or "in stock" or "paid" or "completed" or "scheduled" or "valid"
+                or "posted" or "reconciled" or "approved" => ("SuccessGreen", "SuccessForeground"),
+            "outpatient" or "low stock" or "warning" or "partial" or "pending" or "pending remittance"
+                => ("Pending", "PendingForeground"),
+            "er" or "stat" or "out of stock" or "critical" or "inactive" or "delinquent" or "invalid" or "voided" or "rejected"
+                => ("DestructiveRed", "DestructiveForeground"),
+            _ => ("GrayBlue", "InformationForeground")
         };
-        return FindBrush(resourceKey, "#6B7280");
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -35,17 +40,7 @@ public class StatusToColorConverter : IValueConverter
 public class StatusToForegroundConverter : IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var status = (value?.ToString() ?? "").Split(" · ", 2)[0];
-        var resourceKey = status.ToLowerInvariant() switch
-        {
-            "admitted" or "active" or "in stock" or "paid" or "completed" or "scheduled" or "valid" => "SuccessForeground",
-            "outpatient" or "low stock" or "warning" or "partial" or "pending" => "PendingForeground",
-            "er" or "stat" or "out of stock" or "critical" or "inactive" or "delinquent" or "invalid" => "DestructiveForeground",
-            _ => "InformationForeground"
-        };
-        return FindBrush(resourceKey);
-    }
+        => FindBrush(StatusToColorConverter.ResourceKeys(value).Foreground);
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotImplementedException();

@@ -17,7 +17,7 @@ public sealed class ReportExportServiceTests
         var time = new DateTime(2026, 10, 31, 5, 0, 0, DateTimeKind.Utc);
         var statement = new CustomerStatementResponse(customer, date.AddDays(-30), date, time, 200, 120, 50, 270,
             [new(ApiCustomerStatementSourceType.ManualCharge, Guid.NewGuid(), Guid.NewGuid(), time,
-                "Oil", "REF-001", null, 2, "Bottle", 60, 0, 120)],
+                 "Oil", "REF-001", null, 2, "Bottle", 70, 20, 120)],
             [new(Guid.NewGuid(), "CPAY-1", customer.Id, 50, ApiCustomerPaymentMethod.Check, null, null,
                 "Bank", "CHK-001", null, Guid.NewGuid(), "Cashier", null, time)]);
         using var output = new MemoryStream();
@@ -25,6 +25,10 @@ public sealed class ReportExportServiceTests
         output.Position = 0;
         using var workbook = new XLWorkbook(output);
         Assert.AreEqual(270d, workbook.Worksheet("Summary").Cell("B7").GetDouble());
+        Assert.AreEqual(20d, workbook.Worksheet("Summary").Cell("B8").GetDouble());
+        Assert.AreEqual(20d, workbook.Worksheet("Charges").Cell("H2").GetDouble());
+        Assert.AreEqual(2d, workbook.Worksheet("Charges").Cell("E2").GetDouble());
+        Assert.AreEqual("#,##0.00", workbook.Worksheet("Charges").Cell("E2").Style.NumberFormat.Format);
         Assert.AreEqual(120d, workbook.Worksheet("Charges").Cell("I2").GetDouble());
         Assert.AreEqual("CHK-001", workbook.Worksheet("Payments").Cell("D2").GetString());
         Assert.AreEqual(50d, workbook.Worksheet("Payments").Cell("E2").GetDouble());

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
@@ -16,9 +15,9 @@ public sealed class CategoriesView : UserControl
 {
     public CategoriesView()
     {
-        var kind = new ComboBox { Classes = { "form-select" }, Width = 230 };
-        kind.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(CategoriesViewModel.CategoryKinds)));
-        kind.Bind(SelectingItemsControl.SelectedItemProperty, new Binding(nameof(CategoriesViewModel.SelectedKind)) { Mode = BindingMode.TwoWay });
+        var kind = new SelectDropdown { Width = 230 };
+        kind.Bind(SelectDropdown.ItemsSourceProperty, new Binding(nameof(CategoriesViewModel.CategoryKinds)));
+        kind.Bind(SelectDropdown.SelectedItemProperty, new Binding(nameof(CategoriesViewModel.SelectedKind)) { Mode = BindingMode.TwoWay });
         kind.ItemTemplate = new FuncDataTemplate<ApiManagedCategoryKind>((value, _) => new TextBlock
         {
             Text = value == ApiManagedCategoryKind.SalesReport ? "Sales Report" : "Product"

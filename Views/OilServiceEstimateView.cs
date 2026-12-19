@@ -40,9 +40,10 @@ internal sealed class OilServiceEstimateView : UserControl
 
         var material = Input("MaterialDescription", "Description", 200);
         var materialUnit = Input("MaterialUnit", "Unit", 30);
-        var materialQuantity = Number("MaterialQuantity", 999999999999999.999m, "0.###");
+        var materialQuantity = Number("MaterialQuantity", 999999999999999.99m, "0.00");
+        materialQuantity.Minimum = materialQuantity.Increment = 0.01m;
 
-        var discount = new CheckBox { Content = "Apply an authorized discount" };
+        var discount = new CheckBox { Content = "Apply discount" };
         discount.Bind(ToggleButton.IsCheckedProperty, TwoWay("ApplyDiscount"));
         var discountType = Choice("DiscountType", Enum.GetValues<ApiOilServiceDiscountType>(),
             item => item == ApiOilServiceDiscountType.Percentage ? "Percentage" : "Fixed peso amount");
@@ -98,6 +99,8 @@ internal sealed class OilServiceEstimateView : UserControl
             }
         };
         poFields.Bind(IsVisibleProperty, new Binding(nameof(OilServiceEstimateViewModel.ShowPurchaseOrder)));
+        var quickCreate = QuickCreate();
+        quickCreate.Bind(IsVisibleProperty, new Binding(nameof(OilServiceEstimateViewModel.CanManageCustomers)));
         var draft = new StackPanel
             {
                 Spacing = 14,
@@ -109,12 +112,12 @@ internal sealed class OilServiceEstimateView : UserControl
                             Button("Find customers", "FindCustomersCommand")),
                          customer,
                          Row("*,*", vehicle, service),
-                        QuickCreate()),
+                         quickCreate),
                     Card("Customer-supplied materials",
                         new TextBlock { Text = "Recorded in this draft at no charge." },
                         Row("2*,*,*,Auto", material, materialQuantity, materialUnit, Button("Add material", "AddMaterialCommand")),
                         DraftList<OilServiceEstimateMaterial>("Materials", "SelectedMaterial",
-                            item => $"{item.Description} · {item.Quantity:0.###} {item.Unit}"),
+                            item => $"{item.Description} · {item.Quantity:0.##} {item.Unit}"),
                         Button("Remove selected material", "RemoveMaterialCommand")),
                     Card("Store products used",
                         Row("*,Auto", barcode, Button("Add scanned product", "ScanCommand")),
@@ -131,9 +134,10 @@ internal sealed class OilServiceEstimateView : UserControl
         draft.Bind(IsEnabledProperty, new Binding("!IsDraftLocked"));
         Content = new ScrollViewer
         {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = new StackPanel
             {
-                Margin = new Thickness(0, 16, 0, 24), MaxWidth = 1180, Spacing = 14,
+                Margin = new Thickness(0, 16, 0, 24), Spacing = 14,
                 Children = { draft, Card("Complete job", status, post) }
             }
         };

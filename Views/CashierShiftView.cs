@@ -142,10 +142,9 @@ public sealed class CashierShiftView : UserControl
 
     private static Border AdjustmentCard()
     {
-        var type = new ComboBox();
-        type.Classes.Add("form-select");
-        type.Bind(ItemsControl.ItemsSourceProperty, new Binding("AdjustmentTypes"));
-        type.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("SelectedAdjustmentType") { Mode = BindingMode.TwoWay });
+        var type = new SelectDropdown();
+        type.Bind(SelectDropdown.ItemsSourceProperty, new Binding("AdjustmentTypes"));
+        type.Bind(SelectDropdown.SelectedItemProperty, new Binding("SelectedAdjustmentType") { Mode = BindingMode.TwoWay });
         type.ItemTemplate = new FuncDataTemplate<ApiCashAdjustmentType>((item, _) => new TextBlock { Text = AdjustmentTypeLabel(item) }, true);
         var amount = new AmountInput { PlaceholderText = "0.00" };
         amount.Bind(AmountInput.ValueProperty, new Binding("AdjustmentAmount") { Mode = BindingMode.TwoWay });
@@ -177,7 +176,7 @@ public sealed class CashierShiftView : UserControl
                     Children =
                     {
                          new StackPanel { Children = { new TextBlock { Text = $"{AdjustmentTypeLabel(item.Type)} | {item.AmountDisplay}", FontWeight = FontWeight.SemiBold }, new TextBlock { Text = item.Note, TextWrapping = TextWrapping.Wrap } } },
-                        At(new TextBlock { Text = item.Status.ToString(), FontWeight = FontWeight.SemiBold }, 1)
+                         At(new StatusBadge { Status = item.Status.ToString(), VerticalAlignment = VerticalAlignment.Center }, 1)
                     }
                 }
             };

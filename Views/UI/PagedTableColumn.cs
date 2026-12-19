@@ -42,6 +42,13 @@ public sealed class PagedTableColumn : AvaloniaObject
         SortValueSelector = item => valueSelector((T)item)
     };
 
+    public static PagedTableColumn CreateStatus<T>(Func<T, string> status, GridLength width) where T : class
+    {
+        var column = Create("STATUS", status, width);
+        column.CellTemplate = new FuncDataTemplate<T>((item, _) => new StatusBadge { Status = status(item) });
+        return column;
+    }
+
     internal object? GetCellValue(object item) => ValueSelector?.Invoke(item) ?? GetPropertyValue(item);
     internal object? GetSortValue(object item) => SortValueSelector?.Invoke(item) ?? GetCellValue(item);
 

@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using AvaloniaApp.Services;
 using AvaloniaApp.ViewModels;
+using AvaloniaApp.Views.Controls;
 using AvaloniaApp.Views.UI;
 
 namespace AvaloniaApp.Views;
@@ -146,6 +147,11 @@ public class SalesView : UserControl
         var total = Text("TotalDisplay", FontWeight.Bold); total.FontSize = 24; Grid.SetColumn(total, 1);
         var totalHost = new Border { Padding = new Thickness(14), CornerRadius = new CornerRadius(7), Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = "Client estimate", VerticalAlignment = VerticalAlignment.Center }, total } } };
         totalHost.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Muted"));
+        var discount = new TransactionDiscountFields();
+        discount.Bind(IsEnabledProperty, new Binding("!IsBusy"));
+        var discountSummary = Text("DiscountSummary", resource: "MutedForeground");
+        discountSummary.TextWrapping = TextWrapping.Wrap;
+        discountSummary.Bind(IsVisibleProperty, new Binding("ShowDiscountSummary"));
         var status = Text("StatusMessage", resource: "MutedForeground"); status.TextWrapping = TextWrapping.Wrap;
         var complete = Button("Complete sale", "CompleteSaleCommand", true);
         complete.Bind(Avalonia.Controls.Button.IsEnabledProperty, new Binding("CanCheckout"));
@@ -154,7 +160,7 @@ public class SalesView : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
             Children = { complete }
         };
-        return new StackPanel { Spacing = 10, Children = { totalHost, status, completeHost } };
+        return new StackPanel { Spacing = 10, Children = { discount, discountSummary, totalHost, status, completeHost } };
     }
 
     private async void OnScannerKeyDown(object? sender, KeyEventArgs e)

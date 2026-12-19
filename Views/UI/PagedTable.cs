@@ -75,7 +75,7 @@ public class PagedTable : UserControl
     private readonly Border FooterBorder;
     private readonly Grid FooterGrid;
     private readonly StackPanel PageSizePanel;
-    private readonly ComboBox PageSizeSelector;
+    private readonly SelectDropdown PageSizeSelector;
     private readonly StackPanel PageSummaryPanel;
     private readonly TextBlock PageSummaryText;
     private readonly TextBlock SortSummaryText;
@@ -222,13 +222,8 @@ public class PagedTable : UserControl
             Children = { PageSummaryText, SortSummaryText }
         };
 
-        PageSizeSelector = new ComboBox
-        {
-            MinHeight = 34,
-            Padding = new Thickness(10, 4)
-        };
-        PageSizeSelector.Classes.Add("form-select");
-        PageSizeSelector.SelectionChanged += OnPageSizeChanged;
+        PageSizeSelector = new SelectDropdown { MinWidth = 76, MinHeight = 34 };
+        PageSizeSelector.PropertyChanged += OnPageSizeChanged;
 
         PageSizePanel = new StackPanel
         {
@@ -760,9 +755,11 @@ public class PagedTable : UserControl
         _backgroundPanel.Width = Math.Max(MinTableWidth, Bounds.Width);
     }
 
-    private void OnPageSizeChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnPageSizeChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (!_updatingPageSize && PageSizeSelector.SelectedItem is int size) PageSize = size;
+        if (e.Property == SelectDropdown.SelectedItemProperty && !_updatingPageSize &&
+            PageSizeSelector.SelectedItem is int size)
+            SetCurrentValue(PageSizeProperty, size);
     }
     private void OnPreviousClick(object? sender, RoutedEventArgs e)
     {

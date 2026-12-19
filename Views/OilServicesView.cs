@@ -12,6 +12,10 @@ namespace AvaloniaApp.Views;
 
 public sealed class OilServicesView : UserControl
 {
+    private const string OwnSuppliesRate = "Change Oil labor (customer brings supplies)";
+    private const string StoreProductsRate = "Change Oil labor (using store products)";
+    private const string DialysisRate = "Transmission Dialysis fee";
+
     public OilServicesView()
     {
         var save = new ActionButton("Save rates", ActionButtonVariant.Primary);
@@ -22,13 +26,13 @@ public sealed class OilServicesView : UserControl
                 !viewModel.TryPrepareSave(out var request)) return;
 
             var dialog = new ConfirmDialog();
-            dialog.SetConfirmation("Save Oil Service rates?",
-                "These rates apply to future jobs. Completed jobs keep their original prices.", "Save rates");
+            dialog.SetConfirmation("Save rates?",
+                "New jobs will use these rates. Completed jobs keep their original prices.", "Save rates");
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await viewModel.SaveAsync(request);
         };
 
-        var reload = new ActionButton("Reload saved rates", ActionButtonVariant.Secondary);
+        var reload = new ActionButton("Reload rates", ActionButtonVariant.Secondary);
         reload.Bind(Button.CommandProperty, new Binding(nameof(OilServicesViewModel.LoadCommand)));
         reload.Bind(IsEnabledProperty, new Binding("!IsBusy"));
 
@@ -37,9 +41,9 @@ public sealed class OilServicesView : UserControl
             Spacing = 12,
             Children =
             {
-                RateField("Change Oil labor · customer-supplied materials", nameof(OilServicesViewModel.CustomerSuppliedLaborPrice)),
-                RateField("Change Oil labor · store products used", nameof(OilServicesViewModel.StoreProductLaborPrice)),
-                RateField("Transmission Dialysis fee · includes Change Oil labor", nameof(OilServicesViewModel.TransmissionDialysisPrice))
+                RateField(OwnSuppliesRate, nameof(OilServicesViewModel.CustomerSuppliedLaborPrice)),
+                RateField(StoreProductsRate, nameof(OilServicesViewModel.StoreProductLaborPrice)),
+                RateField(DialysisRate, nameof(OilServicesViewModel.TransmissionDialysisPrice))
             }
         };
         editor.Bind(IsEnabledProperty, new Binding(nameof(OilServicesViewModel.CanEditRates)));
@@ -50,7 +54,7 @@ public sealed class OilServicesView : UserControl
             Children =
             {
                 new TextBlock { Classes = { "h2" }, Text = "Service rates" },
-                Text("Set the labor rates in Philippine pesos. Changes apply only to future service jobs."),
+                Text("Enter amounts in pesos. Changes apply to future jobs."),
                 editor,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { save, reload } }
             }
@@ -105,9 +109,10 @@ public sealed class OilServicesView : UserControl
         statusBanner.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary"));
         var settings = new ScrollViewer
         {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = new StackPanel
             {
-                Margin = new Thickness(0, 16, 0, 24), Spacing = 16, MaxWidth = 1180,
+                Margin = new Thickness(0, 16, 0, 24), Spacing = 16,
                 Children = { statusBanner, cards }
             }
         };
@@ -121,7 +126,7 @@ public sealed class OilServicesView : UserControl
             Margin = new Thickness(30, 12, 30, 0),
             Items =
             {
-                new TabItem { Header = "Rate Settings", Content = settings },
+                new TabItem { Header = "Rates", Content = settings },
                 new TabItem { Header = "New Job", Content = estimate },
                 historyTab
             }
@@ -133,6 +138,13 @@ public sealed class OilServicesView : UserControl
                 viewModel.History.LoadCommand.Execute(null);
         };
         Content = tabs;
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is OilServicesViewModel { CanManageServices: false } cashier)
+                Content = new OilServiceEstimateView { DataContext = cashier.Estimate, Margin = new Thickness(30, 12, 30, 0) };
+            else
+                Content = tabs;
+        };
     }
 
     private static Border PricingPreview()
@@ -155,14 +167,14 @@ public sealed class OilServicesView : UserControl
             Spacing = 8,
             Children =
             {
-                PreviewRow("Change Oil · customer-supplied materials", nameof(OilServicesViewModel.CustomerSuppliedPreview)),
-                PreviewRow("Change Oil · store products used", nameof(OilServicesViewModel.StoreProductPreview)),
-                PreviewRow("Transmission Dialysis", nameof(OilServicesViewModel.DialysisPreview))
+                PreviewRow(OwnSuppliesRate, nameof(OilServicesViewModel.CustomerSuppliedPreview)),
+                PreviewRow(StoreProductsRate, nameof(OilServicesViewModel.StoreProductPreview)),
+                PreviewRow(DialysisRate, nameof(OilServicesViewModel.DialysisPreview))
             }
         };
         amounts.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.ShowPricingPreview)));
 
-        var note = Text("The dialysis fee already includes Change Oil labor. Store products are priced separately.");
+        var note = Text("Transmission Dialysis includes Change Oil labor. Store products cost extra.");
         note.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground"));
         return Card(new StackPanel
         {
@@ -173,9 +185,8 @@ public sealed class OilServicesView : UserControl
                 {
                     ColumnDefinitions = new ColumnDefinitions("*,Auto"),
                     ColumnSpacing = 8,
-                    Children = { new TextBlock { Classes = { "h2" }, Text = "Pricing preview" }, unsaved }
+                    Children = { new TextBlock { Classes = { "h2" }, Text = "Rate preview" }, unsaved }
                 },
-                Text("See how your edits affect service fees before saving."),
                 amounts,
                 note
             }

@@ -212,6 +212,8 @@ public sealed class PageTopBar : UserControl
     {
         DashboardPageViewModel or CashierSalesViewModel or DeliveryHistoryViewModel or ReportsViewModel =>
             nameof(DashboardPageViewModel.IsLoading),
+        StatementOfAccountViewModel { RunningBalances: not null } =>
+            $"{nameof(StatementOfAccountViewModel.RunningBalances)}.{nameof(CustomerRunningBalancesViewModel.IsBusy)}",
         ProductCatalogViewModel or AddProductViewModel or StockReceivingViewModel or BatchReceivingViewModel or
         ExcelInventoryImportViewModel or SuppliersViewModel or ApiStockMovementsViewModel or SalesViewModel or
         CustomerAccountsViewModel or CustomerAccountChargesViewModel or CustomerPaymentViewModel or
@@ -297,6 +299,27 @@ public sealed class PageTopBar : UserControl
                 yield return Button("Refresh", "LoadCommand", ActionButtonVariant.Secondary);
                 yield return Button("Add supplier", "CreateSupplierCommand", ActionButtonVariant.Primary);
                 break;
+            case CustomerAccountsViewModel { CanManageCustomers: true }:
+                yield return BoundButton("New customer", nameof(CustomerAccountsViewModel.SaveCustomerCommand),
+                    $"!{nameof(CustomerAccountsViewModel.HasSelectedCustomer)}", ActionButtonVariant.Primary);
+                break;
+            case StatementOfAccountViewModel { RunningBalances: { } balances }:
+                const string balancesPath = nameof(StatementOfAccountViewModel.RunningBalances);
+                var nonzero = new SelectionCheckbox("Hide zero balances") { VerticalAlignment = VerticalAlignment.Center };
+                nonzero.Bind(ToggleButton.IsCheckedProperty,
+                    new Binding($"{balancesPath}.{nameof(CustomerRunningBalancesViewModel.NonzeroOnly)}") { Mode = BindingMode.TwoWay });
+                yield return nonzero;
+                yield return Button("Refresh", $"{balancesPath}.{nameof(CustomerRunningBalancesViewModel.LoadCommand)}",
+                    ActionButtonVariant.Secondary);
+                var ledger = Button("View ledger", null, ActionButtonVariant.Secondary);
+                Bind(ledger, IsEnabledProperty, $"{balancesPath}.{nameof(CustomerRunningBalancesViewModel.CanOpenLedger)}");
+                ledger.Click += async (_, _) =>
+                {
+                    if (TopLevel.GetTopLevel(this) is Window owner && balances.CreateLedger() is { } viewModel)
+                        await new CustomerLedgerDialog(viewModel).ShowDialog(owner);
+                };
+                yield return ledger;
+                break;
             case ApiStockMovementsViewModel:
                 yield return FilterButton("History filters", page, MovementFilters());
                 break;
@@ -333,10 +356,9 @@ public sealed class PageTopBar : UserControl
                 break;
             case UsersViewModel:
                 yield return Search("Search users...", "SearchText", 250);
-                var status = new ComboBox { Width = 130, Tag = "filter" };
-                status.Classes.Add("form-select");
-                Bind(status, ItemsControl.ItemsSourceProperty, "StatusFilters");
-                Bind(status, SelectingItemsControl.SelectedItemProperty, "SelectedStatusFilter");
+                var status = new SelectDropdown { Width = 130, Tag = "filter" };
+                Bind(status, SelectDropdown.ItemsSourceProperty, "StatusFilters");
+                Bind(status, SelectDropdown.SelectedItemProperty, "SelectedStatusFilter");
                 yield return status;
                 yield return Button("Refresh", "LoadCommand", ActionButtonVariant.Secondary);
                 yield return Button("New user", "NewUserCommand", ActionButtonVariant.Primary);

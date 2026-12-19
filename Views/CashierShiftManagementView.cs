@@ -216,12 +216,12 @@ public sealed class CashierShiftManagementView : UserControl
     {
         var cashierSearch = new TextBox { PlaceholderText = "Filter by name or username", Classes = { "search" } };
         cashierSearch.Bind(TextBox.TextProperty, new Binding("Schedules.CashierSearchText") { Mode = BindingMode.TwoWay });
-        var cashier = new ComboBox { Classes = { "form-select" }, MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Stretch };
-        cashier.Bind(ItemsControl.ItemsSourceProperty, new Binding("Schedules.FilteredCashiers"));
-        cashier.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("Schedules.Editor.SelectedCashier") { Mode = BindingMode.TwoWay });
-        var shift = new ComboBox { Classes = { "form-select" }, MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Stretch };
-        shift.Bind(ItemsControl.ItemsSourceProperty, new Binding("Schedules.ShiftDefinitions"));
-        shift.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("Schedules.Editor.SelectedShift") { Mode = BindingMode.TwoWay });
+        var cashier = new SelectDropdown { MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Stretch };
+        cashier.Bind(SelectDropdown.ItemsSourceProperty, new Binding("Schedules.FilteredCashiers"));
+        cashier.Bind(SelectDropdown.SelectedItemProperty, new Binding("Schedules.Editor.SelectedCashier") { Mode = BindingMode.TwoWay });
+        var shift = new SelectDropdown { MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Stretch };
+        shift.Bind(SelectDropdown.ItemsSourceProperty, new Binding("Schedules.ShiftDefinitions"));
+        shift.Bind(SelectDropdown.SelectedItemProperty, new Binding("Schedules.Editor.SelectedShift") { Mode = BindingMode.TwoWay });
         var effectiveDates = new DateRangePicker
         {
             PlaceholderText = "Select effective dates",
@@ -356,26 +356,26 @@ public sealed class CashierShiftManagementView : UserControl
 
     private static Control ReplacementEditor()
     {
-        var shift = new ComboBox
+        var shift = new SelectDropdown
         {
-            Classes = { "form-select" },
             MinWidth = 280,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = "Select a shift"
         };
-        shift.Bind(ItemsControl.ItemsSourceProperty, new Binding("Replacements.DailyShifts"));
-        shift.Bind(SelectingItemsControl.SelectedItemProperty,
+        shift.Bind(SelectDropdown.ItemsSourceProperty, new Binding("Replacements.DailyShifts"));
+        shift.Bind(SelectDropdown.SelectedItemProperty,
             new Binding("Replacements.Editor.SelectedShift") { Mode = BindingMode.TwoWay });
-        shift.SelectionChanged += (_, _) =>
+        shift.PropertyChanged += (_, change) =>
         {
-            if (shift.SelectedItem is ResolvedDailyShiftRow row && FindViewModel(shift) is { } viewModel)
+            if (change.Property == SelectDropdown.SelectedItemProperty &&
+                shift.SelectedItem is ResolvedDailyShiftRow row && FindViewModel(shift) is { } viewModel)
                 viewModel.Replacements.SelectReplacement(row);
         };
         var search = new TextBox { PlaceholderText = "Filter by name or username", Classes = { "search" } };
         search.Bind(TextBox.TextProperty, new Binding("Replacements.CashierSearchText") { Mode = BindingMode.TwoWay });
-        var cashier = new ComboBox { Classes = { "form-select" }, MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Stretch };
-        cashier.Bind(ItemsControl.ItemsSourceProperty, new Binding("Replacements.FilteredCashiers"));
-        cashier.Bind(SelectingItemsControl.SelectedItemProperty,
+        var cashier = new SelectDropdown { MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Stretch };
+        cashier.Bind(SelectDropdown.ItemsSourceProperty, new Binding("Replacements.FilteredCashiers"));
+        cashier.Bind(SelectDropdown.SelectedItemProperty,
             new Binding("Replacements.Editor.SelectedCashier") { Mode = BindingMode.TwoWay });
         var reason = new TextBox
         {
@@ -479,21 +479,7 @@ public sealed class CashierShiftManagementView : UserControl
         return row;
     }
 
-    private static Control Badge(string text)
-    {
-        if (text.StartsWith("Active", StringComparison.OrdinalIgnoreCase))
-            return new StatusBadge { Status = text };
-
-        var badge = new Border
-        {
-            Padding = new Thickness(8, 3),
-            CornerRadius = new CornerRadius(12),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold }
-        };
-        Resource(badge, Border.BackgroundProperty, "Muted");
-        return badge;
-    }
+    private static StatusBadge Badge(string text) => new() { Status = text };
 
     private static StackPanel TextField(string label, string path, string placeholder)
     {

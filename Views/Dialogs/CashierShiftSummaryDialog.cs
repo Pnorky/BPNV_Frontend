@@ -120,7 +120,7 @@ public sealed class CashierShiftSummaryDialog : Window
                     Children =
                     {
                         new TextBlock { Text = $"{adjustment.Type} | {CashierShiftFormatting.Money(adjustment.Amount)}", FontWeight = FontWeight.SemiBold },
-                        new TextBlock { Text = adjustment.Status.ToString(), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right },
+                        new StatusBadge { Status = adjustment.Status.ToString(), HorizontalAlignment = HorizontalAlignment.Right },
                         new TextBlock { Text = adjustment.Note, TextWrapping = TextWrapping.Wrap, FontSize = 14 }
                     }
                 };

@@ -93,25 +93,12 @@ public sealed class AdminNotificationsView : UserControl
         };
         review.Click += (_, _) => GetViewModel(review)?.OpenLinkedSessionCommand.Execute(notification);
 
-        var status = new Border
+        var status = new StatusBadge
         {
-            MinWidth = 62,
-            MinHeight = 30,
-            Padding = new Thickness(10, 5),
-            CornerRadius = new CornerRadius(12),
+            Status = notification.Status,
             HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = notification.Status,
-                FontSize = 13,
-                FontWeight = FontWeight.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Center
-            }
+            VerticalAlignment = VerticalAlignment.Center
         };
-        Resource(status, Border.BackgroundProperty, notification.IsRead ? "Muted" : "Secondary");
 
         var type = new TextBlock { Text = NotificationTypeLabel(notification.Type), FontSize = 11, FontWeight = FontWeight.SemiBold };
         Resource(type, TextBlock.ForegroundProperty, "MutedForeground");

@@ -67,21 +67,36 @@ public sealed class StatementOfAccountView : UserControl
         };
         var filters = Card(filterGrid);
 
-        var table = new PagedTable { ItemName = "charge line", ItemNamePlural = "charge lines", PageSize = 10, MinTableWidth = 1050 };
+        var table = new PagedTable { ItemName = "charge line", ItemNamePlural = "charge lines", PageSize = 10, MinTableWidth = 1150 };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding("Statement.Charges"));
         table.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(StatementOfAccountViewModel.IsBusy)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("DATE", item => StoreDateTime.ToStoreTimeFromUtc(item.ChargedAtUtc).ToString("MMMM d, yyyy"), Star(1.4)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("PARTICULAR", item => item.Particular, Star(1.8)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("INVOICE / REF", item => item.InvoiceOrReference, Star(1.4)));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("PLATE / UNIT", item => item.PlateOrUnitNumber ?? "-", Star(1.3)));
-        table.Columns.Add(Money("QUANTITY", item => item.Quantity.ToString("N3"), 1));
+        table.Columns.Add(Money("QUANTITY", item => item.Quantity.ToString("N2"), 1));
         table.Columns.Add(PagedTableColumn.Create<CustomerStatementLineResponse, string>("UNIT", item => item.Unit, Star(0.7)));
         table.Columns.Add(Money("UNIT PRICE", item => item.UnitPrice.ToString("N2"), 1));
+        var discount = CustomerRunningBalancesView.Money<CustomerStatementLineResponse>("DISCOUNT", item => item.DiscountAmount);
+        discount.Width = Star(1);
+        table.Columns.Add(discount);
         table.Columns.Add(Money("NET AMOUNT", item => $"₱{item.NetAmount:N2}", 1.2));
         var tableCard = Card(table); Grid.SetRow(tableCard, 3);
         var status = new TextBlock(); status.Bind(TextBlock.TextProperty, new Binding("StatusMessage")); Grid.SetRow(status, 1);
-        var metrics = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 10,
-            Children = { Metric("PREVIOUS BALANCE", "PreviousBalanceDisplay", 0), Metric("CURRENT CHARGES", "CurrentChargesDisplay", 1), Metric("PERIOD PAYMENTS", "PeriodPaymentsDisplay", 2), Metric("TOTAL BALANCE", "TotalBalanceDisplay", 3) } }; Grid.SetRow(metrics, 2);
+        var metrics = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*"),
+            ColumnSpacing = 10,
+            Children =
+            {
+                Metric("PREVIOUS BALANCE", "PreviousBalanceDisplay", 0),
+                Metric("PERIOD DISCOUNTS", "PeriodDiscountsDisplay", 1),
+                Metric("NET CURRENT CHARGES", "CurrentChargesDisplay", 2),
+                Metric("PERIOD PAYMENTS", "PeriodPaymentsDisplay", 3),
+                Metric("TOTAL BALANCE", "TotalBalanceDisplay", 4)
+            }
+        };
+        Grid.SetRow(metrics, 2);
         Content = new Grid
         {
             Margin = new Thickness(30),

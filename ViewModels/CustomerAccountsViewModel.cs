@@ -32,11 +32,6 @@ public partial class CustomerAccountsViewModel : ObservableObject
     [ObservableProperty] private string _nextAccountNumber = "Loading...";
     [ObservableProperty] private bool _allowPurchaseOrders;
     [ObservableProperty] private bool _freeChangeOilLabor;
-    [ObservableProperty] private bool _hasDefaultServiceDiscount;
-    [ObservableProperty] private ApiOilServiceDiscountType _serviceDiscountType;
-    [ObservableProperty] private ApiOilServiceDiscountScope _serviceDiscountScope;
-    [ObservableProperty] private decimal _serviceDiscountValue;
-    [ObservableProperty] private string _serviceDiscountReason = "";
 
     public bool IsFiltered => !string.IsNullOrWhiteSpace(SearchText) || !string.IsNullOrWhiteSpace(PlateSearch);
     public bool HasSelectedCustomer => SelectedCustomer is not null;
@@ -162,25 +157,10 @@ public partial class CustomerAccountsViewModel : ObservableObject
             Null(ContactPerson), Null(Phone), Null(Email), editing?.Version);
         if (CanManageServicePolicy && editing is not null)
         {
-            CustomerServiceDiscount? discount = null;
-            if (HasDefaultServiceDiscount)
-            {
-                var maximum = ServiceDiscountType == ApiOilServiceDiscountType.Percentage ? 100m : 999999999999999.999m;
-                if (ServiceDiscountValue <= 0 || ServiceDiscountValue > maximum ||
-                    decimal.Round(ServiceDiscountValue, 3) != ServiceDiscountValue || string.IsNullOrWhiteSpace(ServiceDiscountReason))
-                {
-                    StatusMessage = "Enter a positive default discount and a reason. Percentage discounts cannot exceed 100%.";
-                    _notifications.ShowError("Check the service discount", StatusMessage);
-                    return;
-                }
-                discount = new(ServiceDiscountType, ServiceDiscountScope, ServiceDiscountValue, ServiceDiscountReason.Trim());
-            }
             request = request with
             {
                 AllowPurchaseOrders = AllowPurchaseOrders != editing.AllowPurchaseOrders ? AllowPurchaseOrders : null,
-                FreeChangeOilLabor = FreeChangeOilLabor != editing.FreeChangeOilLabor ? FreeChangeOilLabor : null,
-                DefaultServiceDiscount = discount != editing.DefaultServiceDiscount ? discount : null,
-                ClearDefaultServiceDiscount = discount is null && editing.DefaultServiceDiscount is not null
+                FreeChangeOilLabor = FreeChangeOilLabor != editing.FreeChangeOilLabor ? FreeChangeOilLabor : null
             };
         }
 
@@ -194,9 +174,10 @@ public partial class CustomerAccountsViewModel : ObservableObject
                 ? $"Created {saved.AccountNumber} · {saved.Name}."
                 : $"Updated {saved.AccountNumber} · {saved.Name}.";
             _notifications.ShowSuccess("Customer saved", StatusMessage);
+            if (editing is null) ClearCustomerFields();
             IsBusy = false;
             await LoadAsync();
-            SelectedCustomer = Customers.FirstOrDefault(customer => customer.Id == saved.Id);
+            if (editing is not null) SelectedCustomer = Customers.FirstOrDefault(customer => customer.Id == saved.Id);
         }
         catch (Exception exception) when (IsApiFailure(exception))
         {
@@ -339,12 +320,6 @@ public partial class CustomerAccountsViewModel : ObservableObject
     {
         AllowPurchaseOrders = customer?.AllowPurchaseOrders ?? false;
         FreeChangeOilLabor = customer?.FreeChangeOilLabor ?? false;
-        var discount = customer?.DefaultServiceDiscount;
-        ServiceDiscountType = discount?.Type ?? ApiOilServiceDiscountType.Percentage;
-        ServiceDiscountScope = discount?.Scope ?? ApiOilServiceDiscountScope.ServiceOnly;
-        ServiceDiscountValue = discount?.Value ?? 0;
-        ServiceDiscountReason = discount?.Reason ?? "";
-        HasDefaultServiceDiscount = discount is not null;
     }
 
     private void NotifyCustomerEditor()

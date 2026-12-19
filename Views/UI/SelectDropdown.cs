@@ -66,7 +66,6 @@ public sealed class SelectDropdown : Grid
         };
         _anchor = new Border
         {
-            MinHeight = 42,
             Padding = new Thickness(13, 7),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(7),

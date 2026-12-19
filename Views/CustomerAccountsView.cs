@@ -40,7 +40,7 @@ public sealed class CustomerAccountsView : UserControl
         var lastPayment = PagedTableColumn.Create<CustomerResponse, string>("LAST PAYMENT", item => item.LastPaymentDisplay, Star(1.8));
         lastPayment.WrapText = true;
         customerTable.Columns.Add(lastPayment);
-        customerTable.Columns.Add(PagedTableColumn.Create<CustomerResponse, string>("STATUS", item => item.Status, Star(.8)));
+        customerTable.Columns.Add(PagedTableColumn.CreateStatus<CustomerResponse>(item => item.Status, new GridLength(110)));
         customerTable.PropertyChanged += async (_, change) =>
         {
             if (change.Property != PagedTable.SelectedItemProperty ||
@@ -60,8 +60,6 @@ public sealed class CustomerAccountsView : UserControl
                 _isCustomerDialogOpen = false;
             }
         };
-
-        var createCustomer = Card(CustomerForm());
 
         var plateSearch = Text(nameof(CustomerAccountsViewModel.PlateSearch), "Exact plate or unit number", 50);
         Avalonia.Automation.AutomationProperties.SetName(plateSearch, "Plate or unit number to search");
@@ -85,6 +83,14 @@ public sealed class CustomerAccountsView : UserControl
             }
         });
 
+        var createCustomer = Card(new StackPanel
+        {
+            Spacing = 10,
+            Children = { Heading("Create customer"), CustomerFields() }
+        });
+        createCustomer.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.CanManageCustomers)));
+        createCustomer.Bind(IsEnabledProperty, new Binding($"!{nameof(CustomerAccountsViewModel.IsBusy)}"));
+
         Content = new ScrollViewer
         {
             Content = new StackPanel
@@ -95,14 +101,12 @@ public sealed class CustomerAccountsView : UserControl
         };
     }
 
-    private static Control CustomerForm(bool showStatus = false)
+    private static Grid CustomerFields()
     {
-        var title = Bound(nameof(CustomerAccountsViewModel.CustomerFormTitle), 18, true);
-        var status = MutedBound(nameof(CustomerAccountsViewModel.SelectedCustomerStatus));
-        status.IsVisible = showStatus;
         var account = Text(nameof(CustomerAccountsViewModel.AccountNumberDisplay), "Auto-generated account number", 30, BindingMode.OneWay);
         account.IsReadOnly = true;
         var name = Text(nameof(CustomerAccountsViewModel.CustomerName), "Business or account name", 200);
+        Avalonia.Automation.AutomationProperties.SetName(name, "Customer name");
         var address = Text(nameof(CustomerAccountsViewModel.BillingAddress), "Optional billing address", 500);
         var contact = Text(nameof(CustomerAccountsViewModel.ContactPerson), "Optional contact person", 160);
         var phone = Text(nameof(CustomerAccountsViewModel.Phone), "Optional phone", 50);
@@ -110,7 +114,7 @@ public sealed class CustomerAccountsView : UserControl
         foreach (var control in new Control[] { account, name, address, contact, phone, email })
             control.Bind(IsEnabledProperty, new Binding(nameof(CustomerAccountsViewModel.CanManageCustomers)));
 
-        var fields = new Grid
+        return new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,2*,2*"),
             RowDefinitions = new RowDefinitions("Auto,4,Auto,10,Auto,4,Auto"),
@@ -123,6 +127,14 @@ public sealed class CustomerAccountsView : UserControl
                 At(contact, row: 6), At(phone, 1, 6), At(email, 2, 6)
             }
         };
+    }
+
+    private static Control CustomerForm()
+    {
+        var title = Bound(nameof(CustomerAccountsViewModel.CustomerFormTitle), 18, true);
+        var status = new StatusBadge();
+        status.Bind(StatusBadge.StatusProperty, new Binding(nameof(CustomerAccountsViewModel.SelectedCustomerStatus)));
+        status.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.HasSelectedCustomer)));
         var save = new ActionButton("", ActionButtonVariant.Primary);
         save.Bind(ContentControl.ContentProperty, new Binding(nameof(CustomerAccountsViewModel.CustomerSaveText)));
         save.Bind(Avalonia.Controls.Button.CommandProperty, new Binding(nameof(CustomerAccountsViewModel.SaveCustomerCommand)));
@@ -141,40 +153,11 @@ public sealed class CustomerAccountsView : UserControl
             Children = { At(actionButtons, column: 1) }
         };
         actions.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.CanManageCustomers)));
-        var form = new StackPanel { Spacing = 10, Children = { title, status, fields } };
-        if (showStatus) form.Children.Add(ServicePolicy());
-        form.Children.Add(actions);
-        return form;
+        return new StackPanel { Spacing = 10, Children = { title, status, CustomerFields(), ServicePolicy(), actions } };
     }
 
     private static Control ServicePolicy()
     {
-        var type = new ComboBox { ItemsSource = Enum.GetValues<ApiOilServiceDiscountType>(), Classes = { "form-select" } };
-        type.ItemTemplate = new FuncDataTemplate<ApiOilServiceDiscountType>((value, _) =>
-            new TextBlock { Text = value == ApiOilServiceDiscountType.Percentage ? "Percentage" : "Fixed peso amount" }, true);
-        type.Bind(ComboBox.SelectedItemProperty, new Binding(nameof(CustomerAccountsViewModel.ServiceDiscountType)) { Mode = BindingMode.TwoWay });
-        var scope = new ComboBox { ItemsSource = Enum.GetValues<ApiOilServiceDiscountScope>(), Classes = { "form-select" } };
-        scope.ItemTemplate = new FuncDataTemplate<ApiOilServiceDiscountScope>((value, _) =>
-            new TextBlock { Text = value == ApiOilServiceDiscountScope.ServiceOnly ? "Service only" : "Service + products" }, true);
-        scope.Bind(ComboBox.SelectedItemProperty, new Binding(nameof(CustomerAccountsViewModel.ServiceDiscountScope)) { Mode = BindingMode.TwoWay });
-        var value = new NumberField { Minimum = 0, Maximum = 999999999999999.999m, FormatString = "0.000" };
-        value.Bind(NumberField.ValueProperty, new Binding(nameof(CustomerAccountsViewModel.ServiceDiscountValue)) { Mode = BindingMode.TwoWay });
-        Avalonia.Automation.AutomationProperties.SetName(type, "Default discount type");
-        Avalonia.Automation.AutomationProperties.SetName(scope, "Default discount scope");
-        Avalonia.Automation.AutomationProperties.SetName(value, "Default discount value");
-        var reason = Text(nameof(CustomerAccountsViewModel.ServiceDiscountReason), "Required reason", 500);
-        Avalonia.Automation.AutomationProperties.SetName(reason, "Default discount reason");
-
-        var discountFields = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*,2*"), ColumnSpacing = 10,
-            Children =
-            {
-                Field("TYPE", type), At(Field("SCOPE", scope), column: 1), At(Field("VALUE", value), column: 2),
-                At(Field("REASON", reason), column: 3)
-            }
-        };
-        discountFields.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.HasDefaultServiceDiscount)));
         var panel = new StackPanel
         {
             Spacing = 6,
@@ -183,9 +166,7 @@ public sealed class CustomerAccountsView : UserControl
                 new Separator(), Heading("Oil Service policy"),
                 Muted("Choose how this customer is billed for Oil Services. If they can use a purchase order, turn on purchase-order billing below."),
                 PolicyCheck("Allow purchase-order billing for Oil Services", nameof(CustomerAccountsViewModel.AllowPurchaseOrders)),
-                PolicyCheck("Waive Change Oil labor (Transmission Dialysis fee still applies)", nameof(CustomerAccountsViewModel.FreeChangeOilLabor)),
-                PolicyCheck("Use a default service discount", nameof(CustomerAccountsViewModel.HasDefaultServiceDiscount)),
-                discountFields
+                PolicyCheck("Waive Change Oil labor (Transmission Dialysis fee still applies)", nameof(CustomerAccountsViewModel.FreeChangeOilLabor))
             }
         };
         panel.Bind(IsVisibleProperty, new Binding(nameof(CustomerAccountsViewModel.CanManageServicePolicy)));
@@ -233,7 +214,7 @@ public sealed class CustomerAccountsView : UserControl
         table.Bind(PagedTable.RetryCommandProperty, new Binding(nameof(CustomerAccountsViewModel.RetryVehiclesCommand)));
         table.Columns.Add(PagedTableColumn.Create<CustomerVehicleResponse, string>("PLATE / UNIT", item => item.PlateOrUnitNumber, Star(1.2)));
         table.Columns.Add(PagedTableColumn.Create<CustomerVehicleResponse, string>("DESCRIPTION", item => item.Description ?? "-", Star(2)));
-        table.Columns.Add(PagedTableColumn.Create<CustomerVehicleResponse, string>("STATUS", item => item.IsActive ? "Active" : "Inactive", Star(.8)));
+        table.Columns.Add(PagedTableColumn.CreateStatus<CustomerVehicleResponse>(item => item.IsActive ? "Active" : "Inactive", new GridLength(110)));
         var actions = PagedTableColumn.Create<CustomerVehicleResponse, string>("ACTIONS", _ => "", Star(1.2), false);
         actions.CellTemplate = new FuncDataTemplate<CustomerVehicleResponse>((_, _) => VehicleActions(), true);
         table.Columns.Add(actions);
@@ -308,7 +289,7 @@ public sealed class CustomerAccountsView : UserControl
                             Child = new StackPanel
                             {
                                 Spacing = 16,
-                                Children = { CustomerForm(showStatus: true), new Separator(), VehicleSection() }
+                                Children = { CustomerForm(), new Separator(), VehicleSection() }
                             }
                         }
                     },
@@ -369,7 +350,6 @@ public sealed class CustomerAccountsView : UserControl
         return text;
     }
     private static TextBlock Muted(string text) => Resource(new TextBlock { Text = text, FontSize = 11, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, "MutedForeground");
-    private static TextBlock MutedBound(string path) => Resource(Bound(path), TextBlock.ForegroundProperty, "MutedForeground");
     private static GridLength Star(double value) => new(value, GridUnitType.Star);
     private static T At<T>(T control, int column = 0, int row = 0) where T : Control { Grid.SetColumn(control, column); Grid.SetRow(control, row); return control; }
     private static T Resource<T>(T target, AvaloniaProperty property, string key) where T : AvaloniaObject { target.Bind(property, new DynamicResourceExtension(key)); return target; }

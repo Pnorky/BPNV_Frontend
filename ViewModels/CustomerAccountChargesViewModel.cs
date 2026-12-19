@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net;
 using AvaloniaApp.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,6 +13,8 @@ public partial class CustomerAccountChargeLineViewModel : ObservableObject
     [ObservableProperty] private decimal _quantity = 1;
     [ObservableProperty] private string _unit = "";
     [ObservableProperty] private decimal _unitPrice;
+    [ObservableProperty] private bool _isRecentlyScanned;
+    private int _scanHighlightVersion;
 
     public ApiCustomerAccountChargeLineSource SourceType { get; }
     public Guid? ProductId { get; }
@@ -23,13 +26,9 @@ public partial class CustomerAccountChargeLineViewModel : ObservableObject
     public int? DisplayStock { get; }
     public bool IsManual => SourceType == ApiCustomerAccountChargeLineSource.Manual;
     public bool IsLinked => !IsManual;
-    public string QuantityFormat => SourceType switch
-    {
-        ApiCustomerAccountChargeLineSource.Product => "0",
-        _ => "0.000"
-    };
+    public string QuantityFormat => SourceType == ApiCustomerAccountChargeLineSource.Product ? "0" : "0.00";
     public string UnitPriceFormat => SourceType == ApiCustomerAccountChargeLineSource.Product ? "0.00" : "0.000";
-    public decimal QuantityIncrement => SourceType == ApiCustomerAccountChargeLineSource.Product ? 1m : 0.001m;
+    public decimal QuantityIncrement => SourceType == ApiCustomerAccountChargeLineSource.Product ? 1m : 0.01m;
     public string SourceDisplay => SourceType switch
     {
         ApiCustomerAccountChargeLineSource.Product => string.IsNullOrWhiteSpace(Barcode)
@@ -69,6 +68,14 @@ public partial class CustomerAccountChargeLineViewModel : ObservableObject
         new(changed, ApiCustomerAccountChargeLineSource.Fuel, fuel.Name, "L", fuel.CurrentPrice,
             fuelProductId: fuel.Id);
 
+    internal async Task HighlightScanAsync()
+    {
+        var version = ++_scanHighlightVersion;
+        IsRecentlyScanned = true;
+        await Task.Delay(1500);
+        if (version == _scanHighlightVersion) IsRecentlyScanned = false;
+    }
+
     public decimal Amount
     {
         get
@@ -77,6 +84,8 @@ public partial class CustomerAccountChargeLineViewModel : ObservableObject
         }
     }
     public string AmountDisplay => $"₱{Amount:N2}";
+    public string UnitPriceDisplay => SourceType == ApiCustomerAccountChargeLineSource.Fuel
+        ? $"₱{UnitPrice:N3} / L" : $"₱{UnitPrice:N2}";
     public int RequiredBasePieces
     {
         get
@@ -85,7 +94,8 @@ public partial class CustomerAccountChargeLineViewModel : ObservableObject
         }
     }
     public bool IsValid => !string.IsNullOrWhiteSpace(Particular) && Particular.Trim().Length <= 200 &&
-        Quantity > 0 && Quantity <= 999999999999999.999m && decimal.Round(Quantity, 3) == Quantity &&
+        Quantity >= QuantityIncrement && Quantity <= 999999999999999.999m &&
+        decimal.Round(Quantity, 2) == Quantity &&
         !string.IsNullOrWhiteSpace(Unit) && Unit.Trim().Length <= 30 && UnitPrice >= 0 &&
         UnitPrice <= 99999999999999.999m &&
         decimal.Round(UnitPrice, SourceType == ApiCustomerAccountChargeLineSource.Product ? 2 : 3) == UnitPrice &&
@@ -137,9 +147,12 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
 {
     private readonly StoreApiClient _api;
     private readonly INotificationService _notifications;
+    private readonly SemaphoreSlim _scanGate = new(1);
+    private int _pendingScans;
     private Guid _idempotencyKey = Guid.NewGuid();
     private bool _submissionAttempted;
     private int _vehicleLoadVersion;
+    private int _historyLoadVersion;
     [ObservableProperty] private IReadOnlyList<CustomerResponse> _customers = [];
     [ObservableProperty] private CustomerResponse? _selectedCustomer;
     [ObservableProperty] private IReadOnlyList<CustomerVehicleResponse> _vehicles = [];
@@ -148,12 +161,17 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
     [ObservableProperty] private PosProductResponse? _selectedProduct;
     [ObservableProperty] private IReadOnlyList<FuelProductResponse> _fuels = [];
     [ObservableProperty] private FuelProductResponse? _selectedFuel;
+    [ObservableProperty] private decimal _fuelLiters = 1;
     [ObservableProperty] private string _scannerText = "";
+    [ObservableProperty] private bool _showProductSearchFallback;
     [ObservableProperty] private DateTimeOffset? _chargeDate = StoreDateTime.AtStoreMidnight(StoreDateTime.StoreToday);
     [ObservableProperty] private string _invoiceReference = "";
     [ObservableProperty] private string _note = "";
     [ObservableProperty] private IReadOnlyList<CustomerAccountChargeResponse> _charges = [];
     [ObservableProperty] private CustomerAccountChargeResponse? _selectedCharge;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSavedCharge))] private CustomerAccountChargeResponse? _lastSavedCharge;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHistoryFilter), nameof(HistoryFilterLabel))]
+    private string? _historyChargeNumber;
     [ObservableProperty] private string _voidReason = "";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isHistoryLoading;
@@ -161,10 +179,18 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
     [ObservableProperty] private int _historyPage = 1;
     [ObservableProperty] private int _historyPageSize = 20;
     [ObservableProperty] private int _historyTotalCount;
-    [ObservableProperty] private string _statusMessage = "Add catalog products, fuel, or manual lines to a customer charge.";
+    [ObservableProperty] private string _statusMessage = "Select a customer, then scan products or add fuel.";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscountActionText))] private bool _isEditingDiscount;
 
     public ObservableCollection<CustomerAccountChargeLineViewModel> Lines { get; } = [];
-    public decimal ChargeTotal
+    public TransactionDiscountViewModel Discount { get; } = new();
+    public bool CanManageCharges { get; }
+    public bool HasSavedCharge => LastSavedCharge is not null;
+    public bool HasHistoryFilter => HistoryChargeNumber is not null;
+    public string HistoryFilterLabel => $"Showing {HistoryChargeNumber}";
+    public bool HasLines => Lines.Count > 0;
+    public string DiscountActionText => IsEditingDiscount ? "Done" : Discount.ApplyDiscount ? "Edit discount" : "Add discount";
+    public decimal Subtotal
     {
         get
         {
@@ -172,20 +198,28 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
             catch (OverflowException) { return decimal.MaxValue; }
         }
     }
+    public decimal ChargeTotal => Subtotal <= 9999999999999999.99m ? Subtotal - Discount.Amount(Subtotal) : Subtotal;
+    public string DiscountSummary => Discount.ApplyDiscount
+        ? Discount.Validate(Subtotal) ?? (Subtotal > 9999999999999999.99m ? "Charge subtotal exceeds the supported amount."
+            : ChargeTotal <= 0 ? "Charge total after discount must be greater than zero."
+            : $"Subtotal ₱{Subtotal:N2} · Discount ₱{Discount.Amount(Subtotal):N2}") : "";
+    public bool ShowDiscountSummary => Discount.ApplyDiscount;
     public string ChargeTotalDisplay => $"₱{ChargeTotal:N2}";
-    public bool CanSave => !IsBusy && SelectedCustomer is { IsActive: true } && ChargeDate.HasValue &&
+    public bool CanSave => !IsBusy && _pendingScans == 0 && SelectedCustomer is { IsActive: true } && ChargeDate.HasValue &&
         InvoiceReference.Trim().Length <= 100 && Lines.Count > 0 &&
-        Lines.All(line => line.IsValid) && HasAvailableProductStock() && ChargeTotal is > 0 and <= 9999999999999999.99m;
-    public bool CanVoid => !IsBusy && SelectedCharge?.CanVoid == true && !string.IsNullOrWhiteSpace(VoidReason);
+        Lines.All(line => line.IsValid) && HasAvailableProductStock() && Subtotal <= 9999999999999999.99m &&
+        Discount.Validate(Subtotal) is null && ChargeTotal > 0;
+    public bool CanVoid => CanManageCharges && !IsBusy && SelectedCharge?.CanVoid == true && !string.IsNullOrWhiteSpace(VoidReason);
     public bool CanPreviousHistory => !IsHistoryLoading && HistoryPage > 1;
     public bool CanNextHistory => !IsHistoryLoading && HistoryPage * HistoryPageSize < HistoryTotalCount;
 
-    public CustomerAccountChargesViewModel(StoreApiClient api, INotificationService notifications)
+    public CustomerAccountChargesViewModel(StoreApiClient api, INotificationService notifications, bool canManageCharges = true)
     {
         _api = api;
         _notifications = notifications;
+        CanManageCharges = canManageCharges;
+        Discount.PropertyChanged += (_, _) => FormChanged();
         Lines.CollectionChanged += (_, _) => FormChanged();
-        AddBlankLine();
         _ = LoadAsync();
     }
 
@@ -201,6 +235,10 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
     partial void OnChargeDateChanged(DateTimeOffset? value) => FormChanged();
     partial void OnInvoiceReferenceChanged(string value) => FormChanged();
     partial void OnNoteChanged(string value) => FormChanged();
+    partial void OnScannerTextChanged(string value)
+    {
+        if (value.Length > 0) ShowProductSearchFallback = false;
+    }
     partial void OnIsBusyChanged(bool value) { NotifyForm(); NotifyVoid(); }
     partial void OnHistoryPageSizeChanged(int value) { HistoryPage = 1; _ = LoadHistoryAsync(); }
     partial void OnIsHistoryLoadingChanged(bool value) => NotifyHistoryPaging();
@@ -208,90 +246,128 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
     partial void OnVoidReasonChanged(string value) => NotifyVoid();
 
     [RelayCommand]
-    private void AddLine() => AddBlankLine();
+    private void AddLine()
+    {
+        if (CanManageCharges && !IsBusy) Lines.Add(new CustomerAccountChargeLineViewModel(FormChanged));
+    }
+
+    [RelayCommand]
+    private void ToggleDiscountEditor()
+    {
+        if (IsEditingDiscount)
+        {
+            if (Discount.Validate(Subtotal) is not null) return;
+            IsEditingDiscount = false;
+            return;
+        }
+        Discount.ApplyDiscount = true;
+        IsEditingDiscount = true;
+    }
+
+    [RelayCommand]
+    private void RemoveDiscount()
+    {
+        Discount.Clear();
+        IsEditingDiscount = false;
+    }
 
     [RelayCommand]
     private void AddSelectedProduct()
     {
-        if (SelectedProduct is null) return;
+        if (IsBusy || SelectedProduct is null) return;
         var unit = SelectedProduct.Units.FirstOrDefault(value => value.IsBasePiece && value.IsActive);
         if (unit is null)
         {
             ShowLineError($"{SelectedProduct.Name} has no active base-piece unit.");
             return;
         }
-        AddProductLine(SelectedProduct, unit);
-        SelectedProduct = null;
+        if (AddProductLine(SelectedProduct, unit) is not null) SelectedProduct = null;
     }
 
     [RelayCommand]
     private void AddSelectedFuel()
     {
-        if (SelectedFuel is null) return;
-        RemoveUnusedBlankLine();
+        if (IsBusy || SelectedFuel is null) return;
         var existing = Lines.FirstOrDefault(line => line.FuelProductId == SelectedFuel.Id);
-        if (existing is null) Lines.Add(CustomerAccountChargeLineViewModel.Fuel(FormChanged, SelectedFuel));
-        else existing.Quantity++;
+        var totalLiters = (existing?.Quantity ?? 0) + FuelLiters;
+        if (FuelLiters <= 0 || totalLiters > 999999999999999.99m || decimal.Round(totalLiters, 2) != totalLiters ||
+            decimal.Round(FuelLiters, 2) != FuelLiters)
+        {
+            ShowLineError("Enter a positive number of liters with up to two decimal places.");
+            return;
+        }
+        var line = existing ?? CustomerAccountChargeLineViewModel.Fuel(FormChanged, SelectedFuel);
+        line.Quantity = totalLiters;
+        if (existing is null) Lines.Add(line);
+        StatusMessage = $"Added {FuelLiters:0.##} L of {SelectedFuel.Name}.";
         SelectedFuel = null;
-        FormChanged();
+        FuelLiters = 1;
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     public async Task ScanBarcodeAsync()
     {
         var barcode = ScannerText.Trim();
         if (IsBusy || barcode.Length == 0) return;
-        IsBusy = true;
+        ScannerText = "";
+        _pendingScans++;
+        NotifyForm();
+        await _scanGate.WaitAsync();
         try
         {
+            ShowProductSearchFallback = false;
             var product = await _api.GetProductByBarcodeAsync(barcode);
-            if (product.SelectedUnit is null) ShowLineError("The barcode did not resolve to a product unit.");
-            else AddProductLine(product, product.SelectedUnit);
-            ScannerText = "";
+            if (product.SelectedUnit is null)
+                ShowBarcodeNotFound(barcode);
+            else if (AddProductLine(product, product.SelectedUnit) is { } line)
+            {
+                _ = line.HighlightScanAsync();
+                StatusMessage = $"Added {product.Name} ({product.SelectedUnit.Label}).";
+            }
+        }
+        catch (ApiClientException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            ShowBarcodeNotFound(barcode);
         }
         catch (Exception exception) when (IsApiFailure(exception))
         {
             ShowLineError(UserFacingErrors.Get(exception, "No active sellable product matches that barcode."));
         }
-        finally { IsBusy = false; }
+        finally
+        {
+            _pendingScans--;
+            _scanGate.Release();
+            NotifyForm();
+        }
     }
 
-    private void AddProductLine(PosProductResponse product, ProductUnitResponse unit)
+    private void ShowBarcodeNotFound(string barcode)
     {
-        RemoveUnusedBlankLine();
+        StatusMessage = $"Barcode {barcode} was not found.";
+        ShowProductSearchFallback = true;
+    }
+
+    private CustomerAccountChargeLineViewModel? AddProductLine(PosProductResponse product, ProductUnitResponse unit)
+    {
+        var pieces = Lines.Where(line => line.ProductId == product.Id).Sum(line => (long)line.RequiredBasePieces);
+        if (pieces + unit.PiecesPerUnit > product.DisplayStock)
+        {
+            ShowLineError($"Not enough Display stock for {product.Name}. {product.DisplayStock} pieces available.");
+            return null;
+        }
         var existing = Lines.FirstOrDefault(line => line.ProductUnitId == unit.Id);
-        if (existing is null) Lines.Add(CustomerAccountChargeLineViewModel.Product(FormChanged, product, unit));
-        else existing.Quantity++;
-        FormChanged();
+        if (existing is not null)
+        {
+            existing.Quantity++;
+            return existing;
+        }
+        var line = CustomerAccountChargeLineViewModel.Product(FormChanged, product, unit);
+        Lines.Add(line);
+        return line;
     }
 
     [RelayCommand]
-    private void RemoveLine(CustomerAccountChargeLineViewModel line)
-    {
-        if (Lines.Count == 1)
-        {
-            if (!line.IsManual)
-            {
-                Lines.Remove(line);
-                AddBlankLine();
-                return;
-            }
-            line.Particular = "";
-            line.Quantity = 1;
-            line.Unit = "";
-            line.UnitPrice = 0;
-            return;
-        }
-        Lines.Remove(line);
-    }
-
-    private void RemoveUnusedBlankLine()
-    {
-        if (Lines.Count != 1) return;
-        var line = Lines[0];
-        if (line.IsManual && string.IsNullOrWhiteSpace(line.Particular) && string.IsNullOrWhiteSpace(line.Unit) &&
-            line.UnitPrice == 0 && line.Quantity == 1) Lines.Clear();
-    }
+    private void RemoveLine(CustomerAccountChargeLineViewModel line) => Lines.Remove(line);
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
@@ -305,12 +381,13 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
                 Null(Note), Lines.Select(line => new CreateCustomerAccountChargeLineRequest(
                     line.IsManual ? line.Particular.Trim() : null, line.Quantity,
                     line.IsManual ? line.Unit.Trim() : null, line.IsManual ? line.UnitPrice : null,
-                    line.ProductUnitId, line.FuelProductId)).ToArray());
+                     line.ProductUnitId, line.FuelProductId)).ToArray(), Discount.ToRequest());
             _submissionAttempted = true;
             var charge = await _api.CreateCustomerAccountChargeAsync(SelectedCustomer.Id, request);
             _idempotencyKey = Guid.NewGuid();
             _submissionAttempted = false;
-            StatusMessage = $"Recorded {charge.ChargeNumber} for {charge.TotalDisplay}.";
+            LastSavedCharge = charge;
+            StatusMessage = $"Charge saved · {charge.ChargeNumber} · {charge.TotalDisplay}";
             _notifications.ShowSuccess("Account charge recorded", StatusMessage);
             ResetForm();
             await Task.WhenAll(LoadCustomersAsync(), LoadCatalogAsync(), LoadHistoryAsync());
@@ -348,6 +425,23 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
 
     [RelayCommand]
     private Task RetryHistoryAsync() => LoadHistoryAsync();
+
+    internal Task ViewSavedChargeAsync()
+    {
+        if (LastSavedCharge is not { } charge) return Task.CompletedTask;
+        HistoryChargeNumber = charge.ChargeNumber;
+        HistoryPage = 1;
+        return LoadHistoryAsync();
+    }
+
+    [RelayCommand]
+    private Task ClearHistoryFilterAsync()
+    {
+        HistoryChargeNumber = null;
+        HistoryPage = 1;
+        SelectedCharge = null;
+        return LoadHistoryAsync();
+    }
 
     [RelayCommand(CanExecute = nameof(CanPreviousHistory))]
     private async Task PreviousHistoryAsync()
@@ -416,34 +510,54 @@ public partial class CustomerAccountChargesViewModel : ObservableObject
 
     private async Task LoadHistoryAsync()
     {
-        if (IsHistoryLoading) return;
+        var request = ++_historyLoadVersion;
+        var chargeNumber = HistoryChargeNumber;
         IsHistoryLoading = true;
         HistoryError = null;
         try
         {
-            var response = await _api.GetCustomerAccountChargesAsync(page: HistoryPage, pageSize: HistoryPageSize);
+            var response = await _api.GetCustomerAccountChargesAsync(search: chargeNumber, page: HistoryPage, pageSize: HistoryPageSize);
+            if (request != _historyLoadVersion) return;
             Charges = response.Items;
             HistoryTotalCount = response.TotalCount;
+            if (chargeNumber is not null)
+                SelectedCharge = Charges.FirstOrDefault(charge => charge.ChargeNumber == chargeNumber);
         }
         catch (Exception exception) when (IsApiFailure(exception))
         {
-            HistoryError = UserFacingErrors.Get(exception, "Account charge history could not be loaded.");
+            if (request == _historyLoadVersion)
+                HistoryError = UserFacingErrors.Get(exception, "Account charge history could not be loaded.");
         }
-        finally { IsHistoryLoading = false; NotifyHistoryPaging(); }
+        finally
+        {
+            if (request == _historyLoadVersion)
+            {
+                IsHistoryLoading = false;
+                NotifyHistoryPaging();
+            }
+        }
     }
 
-    private void AddBlankLine() => Lines.Add(new CustomerAccountChargeLineViewModel(FormChanged));
     private void ResetForm()
     {
+        RemoveDiscount();
         InvoiceReference = Note = "";
         SelectedVehicle = null;
+        SelectedFuel = null;
+        FuelLiters = 1;
+        SelectedProduct = null;
+        ScannerText = "";
+        ShowProductSearchFallback = false;
         Lines.Clear();
-        AddBlankLine();
     }
     private void NotifyForm()
     {
         OnPropertyChanged(nameof(ChargeTotal));
         OnPropertyChanged(nameof(ChargeTotalDisplay));
+        OnPropertyChanged(nameof(DiscountSummary));
+        OnPropertyChanged(nameof(ShowDiscountSummary));
+        OnPropertyChanged(nameof(DiscountActionText));
+        OnPropertyChanged(nameof(HasLines));
         OnPropertyChanged(nameof(CanSave));
         SaveCommand.NotifyCanExecuteChanged();
     }

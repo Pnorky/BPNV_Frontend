@@ -25,6 +25,9 @@ public sealed class SaleDetailDialog : Window
         lines.Columns.Add(PagedTableColumn.Create<ReportSaleLineResponse, string>("UNIT", line => line.UnitLabel, new GridLength(0.8, GridUnitType.Star)));
         lines.Columns.Add(PagedTableColumn.Create<ReportSaleLineResponse, int>("QTY", line => line.Count, new GridLength(0.5, GridUnitType.Star)));
         lines.Columns.Add(PagedTableColumn.Create<ReportSaleLineResponse, string>("UNIT PRICE", line => $"₱{line.UnitPrice:N2}", new GridLength(0.9, GridUnitType.Star)));
+        if (sale.Discount is not null)
+            lines.Columns.Add(PagedTableColumn.Create<ReportSaleLineResponse, string>("DISCOUNT",
+                line => $"₱{line.DiscountAmount:N2}", new GridLength(0.9, GridUnitType.Star)));
         lines.Columns.Add(PagedTableColumn.Create<ReportSaleLineResponse, string>("TOTAL", line => $"₱{line.LineTotal:N2}", new GridLength(0.9, GridUnitType.Star)));
         var totalRule = new Border
         {
@@ -54,6 +57,12 @@ public sealed class SaleDetailDialog : Window
              } },
             new Button { Content = "Close", HorizontalAlignment = HorizontalAlignment.Right }
         }};
+        if (sale.Discount is { } discount)
+            content.Children.Insert(3, new TextBlock
+            {
+                Text = $"Subtotal ₱{sale.Subtotal:N2} · Discount ₱{sale.Subtotal - sale.Total:N2} · {discount.Reason}",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            });
         ((Button)content.Children[^1]).Click += (_, _) => Close();
          Content = new ScrollViewer
          {

@@ -77,20 +77,14 @@ public sealed class AdminCashierOperationsView : UserControl
 
     private static Control Filters()
     {
-        var status = new ComboBox { Classes = { "form-select" }, MinWidth = 150 };
-        status.Bind(ItemsControl.ItemsSourceProperty, new Binding("StatusFilters"));
-        status.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("SelectedStatusFilter") { Mode = BindingMode.TwoWay });
-        var origin = new ComboBox { Classes = { "form-select" }, MinWidth = 160 };
-        origin.Bind(ItemsControl.ItemsSourceProperty, new Binding("OriginFilters"));
-        origin.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("SelectedOriginFilter") { Mode = BindingMode.TwoWay });
-        var cashier = new ComboBox { Classes = { "form-select" }, MinWidth = 170, PlaceholderText = "All cashiers" };
-        cashier.Bind(ItemsControl.ItemsSourceProperty, new Binding("Cashiers"));
-        cashier.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("SelectedCashier") { Mode = BindingMode.TwoWay });
-        cashier.DisplayMemberBinding = new Binding(nameof(UserResponse.DisplayName));
-        var shift = new ComboBox { Classes = { "form-select" }, MinWidth = 150, PlaceholderText = "All shifts" };
-        shift.Bind(ItemsControl.ItemsSourceProperty, new Binding("ShiftDefinitions"));
-        shift.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("SelectedShiftDefinition") { Mode = BindingMode.TwoWay });
-        shift.DisplayMemberBinding = new Binding(nameof(ShiftDefinitionResponse.Name));
+        var status = new SelectDropdown { MinWidth = 150 };
+        status.Bind(SelectDropdown.ItemsSourceProperty, new Binding("StatusFilters"));
+        status.Bind(SelectDropdown.SelectedItemProperty, new Binding("SelectedStatusFilter") { Mode = BindingMode.TwoWay });
+        var origin = new SelectDropdown { MinWidth = 160 };
+        origin.Bind(SelectDropdown.ItemsSourceProperty, new Binding("OriginFilters"));
+        origin.Bind(SelectDropdown.SelectedItemProperty, new Binding("SelectedOriginFilter") { Mode = BindingMode.TwoWay });
+        var cashier = BoundSelect<UserResponse>("Cashiers", "SelectedCashier", "All cashiers", user => user.DisplayName, 170);
+        var shift = BoundSelect<ShiftDefinitionResponse>("ShiftDefinitions", "SelectedShiftDefinition", "All shifts", definition => definition.Name, 150);
 
         var actions = new StackPanel
         {
@@ -149,15 +143,9 @@ public sealed class AdminCashierOperationsView : UserControl
             await viewModel.OpenSessionAsync(session.Id);
         };
 
-        var pageSize = new ComboBox
-        {
-            Width = 76,
-            MinHeight = 34,
-            Padding = new Thickness(10, 4),
-            Classes = { "form-select" }
-        };
-        pageSize.Bind(ItemsControl.ItemsSourceProperty, new Binding("PageSizeOptions"));
-        pageSize.Bind(SelectingItemsControl.SelectedItemProperty, new Binding("PageSize") { Mode = BindingMode.TwoWay });
+        var pageSize = new SelectDropdown { MinWidth = 76, MinHeight = 34 };
+        pageSize.Bind(SelectDropdown.ItemsSourceProperty, new Binding("PageSizeOptions"));
+        pageSize.Bind(SelectDropdown.SelectedItemProperty, new Binding("PageSize") { Mode = BindingMode.TwoWay });
         var rowsLabel = Muted("Rows");
         rowsLabel.VerticalAlignment = VerticalAlignment.Center;
         var pageSummary = Bound("PageSummary", FontWeight.SemiBold);
@@ -219,7 +207,7 @@ public sealed class AdminCashierOperationsView : UserControl
 
     private static Control SessionTableHeader() => new Grid
     {
-        ColumnDefinitions = new ColumnDefinitions("1.6*,1*,1.7*,1.7*,1*,1*,1*"),
+        ColumnDefinitions = new ColumnDefinitions("1.6*,1*,1.7*,1.7*,148,1*,1*"),
         ColumnSpacing = 12,
         Margin = new Thickness(12, 0),
         Children =
@@ -238,7 +226,7 @@ public sealed class AdminCashierOperationsView : UserControl
     {
         return RowCard(new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("1.6*,1*,1.7*,1.7*,1*,1*,1*"),
+            ColumnDefinitions = new ColumnDefinitions("1.6*,1*,1.7*,1.7*,148,1*,1*"),
             ColumnSpacing = 12,
             Children =
             {
@@ -321,6 +309,8 @@ public sealed class AdminCashierOperationsView : UserControl
 
     private static Control DetailHeader()
     {
+        var status = new StatusBadge();
+        status.Bind(StatusBadge.StatusProperty, new Binding("Detail.Session.StatusDisplay"));
         return new StackPanel
         {
             Spacing = 4,
@@ -328,7 +318,7 @@ public sealed class AdminCashierOperationsView : UserControl
             {
                 Bound("Detail.Session.CashierName", FontWeight.Bold, 20),
                 Bound("Detail.Session.ShiftName", FontWeight.SemiBold),
-                MutedBound("Detail.Session.StatusDisplay")
+                status
             }
         };
     }
@@ -599,17 +589,8 @@ public sealed class AdminCashierOperationsView : UserControl
             "ORIGIN", row => row.Origin == ApiCashierShiftSessionOrigin.EmergencySelfOpened ? "Emergency self-opened"
                 : row.Origin == ApiCashierShiftSessionOrigin.DailyReplacement ? "Daily replacement" : "Scheduled",
             new GridLength(1.15, GridUnitType.Star)));
-        var statusColumn = PagedTableColumn.Create<CashierShiftReportRowResponse, string>(
-            "STATUS", row => row.Status == ApiCashierShiftSessionStatus.ClosedPendingRemittance ? "Pending Remittance" : row.Status.ToString(), new GridLength(1.05, GridUnitType.Star));
-        statusColumn.CellTemplate = new FuncDataTemplate<CashierShiftReportRowResponse>((row, _) => new TextBlock
-        {
-            Text = row.Status == ApiCashierShiftSessionStatus.ClosedPendingRemittance ? "Pending\nRemittance" : row.Status.ToString(),
-            TextWrapping = TextWrapping.Wrap,
-            TextTrimming = TextTrimming.None,
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 13
-        }, true);
-        rows.Columns.Add(statusColumn);
+        rows.Columns.Add(PagedTableColumn.CreateStatus<CashierShiftReportRowResponse>(
+            row => CashierShiftFormatting.SessionStatus(row.Status), new GridLength(170)));
         var actualColumn = PagedTableColumn.Create<CashierShiftReportRowResponse, string>(
             "ACTUAL", row => row.ClockedOutAtUtc.HasValue
                 ? $"{StoreDateTime.FormatUtc(row.ClockedInAtUtc)} - {StoreDateTime.FormatUtc(row.ClockedOutAtUtc.Value)}"
@@ -701,8 +682,8 @@ public sealed class AdminCashierOperationsView : UserControl
                      Children =
                      {
                          At(Field("DATE RANGE", TransactionDateRangePicker()), 0, 0),
-                         At(Field("CASHIER", BoundCombo("Cashiers", "TransactionCashier", "All cashiers", nameof(UserResponse.DisplayName))), 0, 1),
-                         At(Field("SHIFT", BoundCombo("ShiftDefinitions", "TransactionShift", "All shifts", nameof(ShiftDefinitionResponse.Name))), 0, 2),
+                         At(Field("CASHIER", BoundSelect<UserResponse>("Cashiers", "TransactionCashier", "All cashiers", user => user.DisplayName)), 0, 1),
+                         At(Field("SHIFT", BoundSelect<ShiftDefinitionResponse>("ShiftDefinitions", "TransactionShift", "All shifts", definition => definition.Name)), 0, 2),
                          At(CommandButton("Apply filters", ActionButtonVariant.Primary, "ApplyTransactionFiltersCommand"), 0, 3),
                          At(CommandButton("Clear filters", ActionButtonVariant.Secondary, "ClearTransactionFiltersCommand"), 0, 4),
 
@@ -738,13 +719,17 @@ public sealed class AdminCashierOperationsView : UserControl
         return new StackPanel { Spacing = 8, Children = { range, custom } };
     }
 
-    private static ComboBox BoundCombo(string items, string selected, string placeholder, string displayMember)
+    private static SelectDropdown BoundSelect<T>(string items, string selected, string placeholder, Func<T, string> label, double minWidth = 180)
     {
-        var combo = new ComboBox { Classes = { "form-select" }, MinWidth = 180, PlaceholderText = placeholder };
-        combo.Bind(ItemsControl.ItemsSourceProperty, new Binding(items));
-        combo.Bind(SelectingItemsControl.SelectedItemProperty, new Binding(selected) { Mode = BindingMode.TwoWay });
-        combo.DisplayMemberBinding = new Binding(displayMember);
-        return combo;
+        var select = new SelectDropdown
+        {
+            MinWidth = minWidth,
+            PlaceholderText = placeholder,
+            ItemTemplate = new FuncDataTemplate<T>((item, _) => new TextBlock { Text = label(item) })
+        };
+        select.Bind(SelectDropdown.ItemsSourceProperty, new Binding(items));
+        select.Bind(SelectDropdown.SelectedItemProperty, new Binding(selected) { Mode = BindingMode.TwoWay });
+        return select;
     }
 
     private static Control ReportSummary()
@@ -773,13 +758,17 @@ public sealed class AdminCashierOperationsView : UserControl
             : $"{StoreDateTime.FormatUtc(row.ClockedInAtUtc)} - Active";
         return RowCard(new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("1.4*,1.1*,1.1*,2*,.8*,1*,1*,1.2*,1*"),
+            ColumnDefinitions = new ColumnDefinitions("1.4*,1.1*,148,2*,.8*,1*,1*,1.2*,1*"),
             ColumnSpacing = 14,
             Children =
             {
                 ReportCell("DATE / SHIFT", $"{row.BusinessDate:MMM d, yyyy} | {row.ShiftName}"),
                 At(ReportCell("CASHIER", row.CashierName), column: 1),
-                At(ReportCell("STATUS", row.Status == ApiCashierShiftSessionStatus.ClosedPendingRemittance ? "Pending Remittance" : row.Status.ToString()), column: 2),
+                At(new StackPanel
+                {
+                    Spacing = 4,
+                    Children = { Label("STATUS"), Badge(CashierShiftFormatting.SessionStatus(row.Status)) }
+                }, column: 2),
                 At(ReportCell("ACTUAL", actual), column: 3),
                 At(ReportCell("TRANSACTIONS", $"{row.TransactionCount ?? 0:N0}"), column: 4),
                 At(ReportCell("TOTAL SALES", CashierShiftFormatting.Money(row.TotalSales)), column: 5),
@@ -956,18 +945,7 @@ public sealed class AdminCashierOperationsView : UserControl
         return Resource(row, Border.BackgroundProperty, "Secondary");
     }
 
-    private static Border Badge(string text)
-    {
-        var badge = new Border
-        {
-            Padding = new Thickness(8, 3),
-            CornerRadius = new CornerRadius(12),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold }
-        };
-        return Resource(badge, Border.BackgroundProperty, "Muted");
-    }
+    private static StatusBadge Badge(string text) => new() { Status = text, VerticalAlignment = VerticalAlignment.Center };
 
     private static TextBlock Heading(string text, string style)
     {
@@ -988,12 +966,6 @@ public sealed class AdminCashierOperationsView : UserControl
         if (fontSize.HasValue) value.FontSize = fontSize.Value;
         value.Bind(TextBlock.TextProperty, new Binding(path) { StringFormat = format });
         return value;
-    }
-
-    private static TextBlock MutedBound(string path)
-    {
-        var value = Bound(path, wrap: true);
-        return Resource(value, TextBlock.ForegroundProperty, "MutedForeground");
     }
 
     private static ShadcnDateTimePicker DateOnlyPicker(string path)

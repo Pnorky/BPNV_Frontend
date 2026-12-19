@@ -438,15 +438,16 @@ public static class ReportExportService
         summary.Cell("A2").Value = $"Statement period: {statement.FromDate:yyyy-MM-dd} to {statement.ToDate:yyyy-MM-dd}";
         var totals = new (string Label, decimal Amount)[]
         {
-            ("Previous balance", statement.PreviousBalance), ("Current charges", statement.TotalCurrentCharges),
-            ("Period payments", statement.TotalPeriodPayments), ("Closing balance", statement.TotalBalance)
+            ("Previous balance", statement.PreviousBalance), ("Net current charges", statement.TotalCurrentCharges),
+            ("Period payments", statement.TotalPeriodPayments), ("Closing balance", statement.TotalBalance),
+            ("Period discounts (already applied)", statement.TotalPeriodDiscounts)
         };
         for (var index = 0; index < totals.Length; index++)
         {
             summary.Cell(index + 4, 1).Value = totals[index].Label;
             summary.Cell(index + 4, 2).Value = totals[index].Amount;
         }
-        summary.Range("B4:B7").Style.NumberFormat.Format = "₱#,##0.00";
+        summary.Range($"B4:B{totals.Length + 3}").Style.NumberFormat.Format = "₱#,##0.00";
         summary.Columns().AdjustToContents();
 
         var charges = workbook.Worksheets.Add("Charges");
@@ -468,6 +469,7 @@ public static class ReportExportService
             row++;
         }
         charges.Column(1).Style.DateFormat.Format = StoreDateTime.ExcelTimestampFormat;
+        charges.Column(5).Style.NumberFormat.Format = "#,##0.00";
         charges.Range($"G2:I{Math.Max(2, row - 1)}").Style.NumberFormat.Format = "₱#,##0.00";
         StyleDataSheet(charges, chargeHeaders.Length, row - 1);
 

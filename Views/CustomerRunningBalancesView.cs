@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Layout;
 using AvaloniaApp.Services;
@@ -15,27 +14,7 @@ internal sealed class CustomerRunningBalancesView : UserControl
     {
         var search = new TextBox { Classes = { "search" }, PlaceholderText = "Search customer, account number, or plate / unit" };
         search.Bind(TextBox.TextProperty, new Binding(nameof(CustomerRunningBalancesViewModel.Search)));
-        var nonzero = new CheckBox { Content = "Hide zero balances" };
-        nonzero.Bind(ToggleButton.IsCheckedProperty, new Binding(nameof(CustomerRunningBalancesViewModel.NonzeroOnly)) { Mode = BindingMode.TwoWay });
-        var load = new ActionButton("Refresh", ActionButtonVariant.Secondary);
-        load.Bind(Button.CommandProperty, new Binding(nameof(CustomerRunningBalancesViewModel.LoadCommand)));
-
-        var open = new ActionButton("View ledger", ActionButtonVariant.Secondary);
-        open.Bind(IsEnabledProperty, new Binding(nameof(CustomerRunningBalancesViewModel.CanOpenLedger)));
-        open.Click += async (_, _) =>
-        {
-            if (DataContext is CustomerRunningBalancesViewModel viewModel && viewModel.CreateLedger() is { } ledger &&
-                TopLevel.GetTopLevel(this) is Window owner)
-                await new CustomerLedgerDialog(ledger).ShowDialog(owner);
-        };
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            Children = { nonzero, load, open }
-        };
-        var filters = new StackPanel { Spacing = 8, Children = { search, actions } };
-        Grid.SetRow(filters, 2);
+        Grid.SetRow(search, 2);
 
         var table = new PagedTable { ItemName = "customer account", ItemNamePlural = "customer accounts", IsSelectable = true, MinTableWidth = 390 };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding(nameof(CustomerRunningBalancesViewModel.Rows)));
@@ -70,7 +49,7 @@ internal sealed class CustomerRunningBalancesView : UserControl
             Children =
             {
                 new TextBlock { Classes = { "h2" }, Text = "Customer running balances" },
-                description, filters, table
+                description, search, table
             }
         };
     }
@@ -99,7 +78,7 @@ internal sealed class CustomerLedgerDialog : Window
         this.BindResource(BackgroundProperty, "Background");
         this.BindResource(ForegroundProperty, "Foreground");
 
-        var table = new PagedTable { ItemName = "transaction", ItemNamePlural = "transactions", IsSelectable = true, MinTableWidth = 980 };
+        var table = new PagedTable { ItemName = "transaction", ItemNamePlural = "transactions", IsSelectable = true, MinTableWidth = 1070 };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding(nameof(CustomerLedgerViewModel.Entries)));
         table.Bind(PagedTable.SelectedItemProperty, new Binding(nameof(CustomerLedgerViewModel.SelectedEntry)) { Mode = BindingMode.TwoWay });
         table.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(CustomerLedgerViewModel.IsBusy)));
@@ -121,7 +100,9 @@ internal sealed class CustomerLedgerDialog : Window
         reference.WrapText = true;
         table.Columns.Add(reference);
         table.Columns.Add(PagedTableColumn.Create<CustomerLedgerEntryResponse, string>("PLATE / UNIT", row => row.PlateOrUnitNumber ?? "—", isSortable: false));
-        table.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerEntryResponse>("CHARGE", row => row.Charge, false));
+        table.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerEntryResponse>("DISCOUNT",
+            row => row.Lines.Sum(line => line.DiscountAmount), false));
+        table.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerEntryResponse>("NET CHARGE", row => row.Charge, false));
         table.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerEntryResponse>("PAYMENT", row => row.Payment, false));
         var runningBalance = CustomerRunningBalancesView.Money<CustomerLedgerEntryResponse>("RUNNING BALANCE", row => row.RunningBalance, false);
         runningBalance.Width = new GridLength(150);
@@ -131,7 +112,7 @@ internal sealed class CustomerLedgerDialog : Window
         var lines = new PagedTable { ItemName = "charge line", ItemNamePlural = "charge lines", MaxHeight = 205, MinTableWidth = 610 };
         lines.Bind(PagedTable.ItemsSourceProperty, new Binding("SelectedEntry.Lines"));
         lines.Columns.Add(PagedTableColumn.Create<CustomerLedgerLineResponse, string>("PARTICULAR", row => row.Particular, new GridLength(2, GridUnitType.Star)));
-        lines.Columns.Add(PagedTableColumn.Create<CustomerLedgerLineResponse, string>("QUANTITY", row => $"{row.Quantity:0.###} {row.Unit}"));
+        lines.Columns.Add(PagedTableColumn.Create<CustomerLedgerLineResponse, string>("QUANTITY", row => $"{row.Quantity:N2} {row.Unit}"));
         lines.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerLineResponse>("UNIT PRICE", row => row.UnitPrice));
         lines.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerLineResponse>("DISCOUNT", row => row.DiscountAmount));
         lines.Columns.Add(CustomerRunningBalancesView.Money<CustomerLedgerLineResponse>("NET AMOUNT", row => row.NetAmount));
