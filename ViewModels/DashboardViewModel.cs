@@ -25,12 +25,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
     private bool _hasThemeOverride;
     private string? _collapsedInventoryTag;
     private readonly DispatcherTimer _clockTimer;
-    private int _refreshTicks;
     private SalesViewModel? _salesPage;
-    private CashierShiftViewModel? _cashierShiftPage;
-    private CashierShiftManagementViewModel? _shiftManagementPage;
-    private AdminCashierOperationsViewModel? _cashierOperationsPage;
-    private AdminNotificationsViewModel? _adminNotificationsPage;
     private bool _disposed;
 
     [ObservableProperty]
@@ -49,45 +44,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
     private bool _isDarkTheme;
 
     public ObservableCollection<NavItem> NavItems { get; } = [];
-    public CashierShiftState CashierShift { get; }
     public bool IsCashier => _session.HasRole("Cashier");
     public bool IsAdmin => _session.HasRole("Admin");
-    public AdminNotificationState? AdminNotifications { get; }
-    public int AdminUnreadCount => AdminNotifications?.UnreadCount ?? 0;
-    public bool HasAdminUnreadNotifications => AdminUnreadCount > 0;
-    public string AdminNotificationBadgeDisplay => AdminUnreadCount > 99 ? "99+" : AdminUnreadCount.ToString();
     public string StoreClockDisplay => StoreDateTime.StoreNow.ToString("ddd, MMM d  h:mm:ss tt");
-    public string ShiftStatusDisplay
-    {
-        get
-        {
-            if (CashierShift.OpenSession is null) return CashierShift.StatusDisplay;
-            return ShiftContextDisplay;
-        }
-    }
-    public string ShiftContextDisplay
-    {
-        get
-        {
-            if (CashierShift.OpenSession is not { } session) return CashierShift.StatusDisplay;
-            var start = StoreDateTime.ToStoreTimeFromUtc(session.ScheduledStartAtUtc);
-            var end = StoreDateTime.ToStoreTimeFromUtc(session.ScheduledEndAtUtc);
-            var clockedIn = StoreDateTime.ToStoreTimeFromUtc(session.ClockedInAtUtc);
-            var lateState = DateTime.UtcNow > session.ScheduledEndAtUtc.ToUniversalTime() ? " | Overdue" : "";
-            return $"{session.ShiftName} | {start:h:mm tt}-{end:h:mm tt} | In {clockedIn:h:mm tt}{lateState}";
-        }
-    }
-    public string ShiftElapsedDisplay
-    {
-        get
-        {
-            if (CashierShift.OpenSession is not { } session) return "";
-            var elapsed = DateTime.UtcNow - session.ClockedInAtUtc.ToUniversalTime();
-            if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
-            return $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
-        }
-    }
-    public string UserDisplayName => _session.User?.DisplayName ?? _session.User?.Username ?? "Store User";
+    public string UserDisplayName => IsCashier ? "Shared Counter" : _session.User?.DisplayName ?? _session.User?.Username ?? "Store User";
     public string UserInitials => string.Concat(UserDisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
     public string RoleDisplay => _session.User is { Roles.Count: > 0 } user
         ? string.Join(" / ", user.Roles)
@@ -105,13 +65,6 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         _storeClient = storeClient;
         _session = session;
         _notifications = notifications;
-        CashierShift = new CashierShiftState(storeClient);
-        CashierShift.PropertyChanged += OnCashierShiftChanged;
-        if (_session.HasRole("Admin"))
-        {
-            AdminNotifications = new AdminNotificationState(storeClient, notifications);
-            AdminNotifications.PropertyChanged += OnAdminNotificationsChanged;
-        }
         _session.Changed += OnSessionChanged;
         if (Application.Current is { } application)
         {
@@ -124,8 +77,6 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _clockTimer.Tick += OnClockTimerTick;
         _clockTimer.Start();
-        if (_session.HasRole("Cashier")) _ = CashierShift.RefreshAsync();
-        if (AdminNotifications is not null) _ = AdminNotifications.RefreshAsync();
     }
 
     public void ShowInputValidationError(string message) =>
@@ -146,8 +97,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         PageTitle = tag switch
         {
             "Dashboard" => "Overview",
-            "CashierShift" => "Cashier Shift",
-            "CashierSales" => "My Sales",
+            "CashierSales" => "Sales History",
             "Sales" => "Sale",
             "InventoryProducts" => "Products",
             "InventoryAddProduct" => "Add Product",
@@ -157,17 +107,12 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
             "InventoryImport" => "Import Excel",
             "InventorySuppliers" => "Suppliers",
             "InventoryMovements" => "Stock Activity",
-            "EmployeeBalances" => "Employee Balances",
             "CustomerAccounts" => "Customer Accounts",
             "CustomerAccountCharges" => "Add Account Charge",
             "StatementOfAccount" => "Statements of Account",
             "CustomerPayment" => "Enter Customer Payment",
             "OilServices" => "Oil Services",
             "Reports" => "Reports",
-            "CashierShiftManagement" => "Cashier Shifts",
-            "CashierOperations" => "Cashier Operations",
-            "AdminNotifications" => "Admin Notifications",
-            "Employees" => "Employees",
             "Categories" => "Categories",
             "FuelPrices" => "Fuel Prices",
             "Users" => "Users",
@@ -176,9 +121,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         CurrentPage = tag switch
         {
             "Dashboard" => new DashboardPageViewModel(_storeClient, _notifications, IsCashier),
-            "CashierShift" => _cashierShiftPage ??= new CashierShiftViewModel(CashierShift, _storeClient, _notifications, () => _salesPage?.Cart.Count > 0),
             "CashierSales" => new CashierSalesViewModel(_storeClient),
-            "Sales" => _salesPage ??= new SalesViewModel(_storeClient, _notifications, CashierShift),
+            "Sales" => _salesPage ??= new SalesViewModel(_storeClient, _notifications),
             "InventoryProducts" => new ProductCatalogViewModel(_storeClient, _notifications),
             "InventoryAddProduct" => new AddProductViewModel(_storeClient, _notifications),
             "InventoryReceiveStock" => new StockReceivingViewModel(_storeClient, _notifications),
@@ -187,24 +131,17 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
             "InventoryImport" => new ExcelInventoryImportViewModel(_storeClient, _notifications),
             "InventorySuppliers" => new SuppliersViewModel(_storeClient, _notifications),
             "InventoryMovements" => new ApiStockMovementsViewModel(_storeClient, _notifications),
-            "EmployeeBalances" => new EmployeeBalancesViewModel(_storeClient, _notifications, IsCashier),
             "CustomerAccounts" => new CustomerAccountsViewModel(_storeClient, _notifications, IsAdmin || _session.HasRole("Inventory"), IsAdmin),
             "CustomerAccountCharges" => new CustomerAccountChargesViewModel(_storeClient, _notifications, IsAdmin),
             "StatementOfAccount" => new StatementOfAccountViewModel(_storeClient, _notifications, IsAdmin),
-            "CustomerPayment" => new CustomerPaymentViewModel(_storeClient, _notifications, IsCashier),
+            "CustomerPayment" => new CustomerPaymentViewModel(_storeClient, _notifications),
             "OilServices" => new OilServicesViewModel(_storeClient, _notifications, IsAdmin),
-            "Reports" => new ReportsViewModel(_storeClient, _session),
-            "CashierShiftManagement" => _shiftManagementPage ??= new CashierShiftManagementViewModel(_storeClient, _notifications),
-            "CashierOperations" => _cashierOperationsPage ??= new AdminCashierOperationsViewModel(_storeClient, _notifications),
-            "AdminNotifications" => CreateAdminNotificationsPage(),
-            "Employees" => new EmployeesViewModel(_storeClient, _notifications),
+            "Reports" => new ReportsViewModel(_storeClient),
             "Categories" => new CategoriesViewModel(_storeClient, _notifications),
             "FuelPrices" => new FuelPricesViewModel(_storeClient, _notifications),
             "Users" => new UsersViewModel(_storeClient, _notifications),
             _ => new DashboardPageViewModel(_storeClient, _notifications, IsCashier)
         };
-        if (tag is "Dashboard" or "AdminNotifications" && AdminNotifications is not null)
-            _ = AdminNotifications.RefreshAsync();
     }
 
     public void OpenInventorySection(string tag)
@@ -301,14 +238,6 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
             return;
 
         var dialog = new ConfirmDialog();
-        if (CashierShift.IsClockedIn)
-        {
-            dialog.SetInformation("Clock out before logging out", "Your cashier session remains open. Complete or clear any current sale, then clock out before logging out.");
-            await dialog.ShowDialog(window);
-            var shiftItem = NavItems.FirstOrDefault(item => item.Tag == "CashierShift");
-            if (shiftItem is not null) SelectNavItem(shiftItem);
-            return;
-        }
         dialog.SetConfirmation("Log out?", "Are you sure you want to end your current session?", "Log out");
         await dialog.ShowDialog(window);
         if (!dialog.Confirmed) return;
@@ -336,18 +265,16 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
     private bool CanNavigateTo(string tag) => tag switch
     {
         "Dashboard" => _session.IsAuthenticated,
-        "CashierShift" or "Sales" or "CashierSales" => _session.HasRole("Cashier"),
+        "Sales" or "CashierSales" => _session.HasRole("Cashier"),
         "InventoryProducts" or "InventoryAddProduct" or "InventoryReceiveStock" or
         "InventoryBatchReceive" or "InventoryDeliveryHistory" or "InventoryImport" or "InventorySuppliers" or "InventoryMovements" =>
             _session.HasRole("Admin") || _session.HasRole("Inventory") || _session.HasRole("Cashier"),
-        "Reports" => _session.HasRole("Admin") || _session.HasRole("Inventory") || _session.HasRole("Cashier"),
-        "Employees" or "Categories" => _session.HasRole("Admin") || _session.HasRole("Inventory"),
-        "EmployeeBalances" => _session.HasRole("Admin") || _session.HasRole("Inventory") || _session.HasRole("Cashier"),
+        "Reports" => IsAdmin || _session.HasRole("Inventory"),
+        "Categories" => IsAdmin || _session.HasRole("Inventory"),
         "CustomerAccounts" or "StatementOfAccount" => _session.HasRole("Admin") || _session.HasRole("Inventory") || _session.HasRole("Cashier"),
         "CustomerAccountCharges" or "OilServices" => IsAdmin || _session.HasRole("Cashier"),
         "FuelPrices" => _session.HasRole("Admin"),
         "CustomerPayment" => _session.HasRole("Admin") || _session.HasRole("Cashier"),
-        "CashierShiftManagement" or "CashierOperations" or "AdminNotifications" => _session.HasRole("Admin"),
         "Users" => _session.HasRole("Admin"),
         _ => false
     };
@@ -390,7 +317,6 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
             return;
 
         _returningToLogin = true;
-        CashierShift.Reset();
         Dispose();
         var login = new MainWindow { DataContext = new MainViewModel(_store, _authClient, _storeClient, _session) };
         desktop.MainWindow = login;
@@ -398,51 +324,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         window.Close();
     }
 
-    private void OnClockTimerTick(object? sender, EventArgs e)
-    {
-        OnPropertyChanged(nameof(StoreClockDisplay));
-        OnPropertyChanged(nameof(ShiftElapsedDisplay));
-        OnPropertyChanged(nameof(ShiftContextDisplay));
-        OnPropertyChanged(nameof(ShiftStatusDisplay));
-        if (++_refreshTicks >= 30)
-        {
-            _refreshTicks = 0;
-            if (IsCashier) _ = CashierShift.RefreshAsync();
-            if (AdminNotifications is not null) _ = AdminNotifications.RefreshAsync();
-        }
-    }
-
-    private void OnCashierShiftChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        OnPropertyChanged(nameof(ShiftStatusDisplay));
-        OnPropertyChanged(nameof(ShiftElapsedDisplay));
-        OnPropertyChanged(nameof(ShiftContextDisplay));
-    }
-
-    private AdminNotificationsViewModel CreateAdminNotificationsPage()
-    {
-        if (_adminNotificationsPage is not null) return _adminNotificationsPage;
-        if (AdminNotifications is null) throw new InvalidOperationException("Admin notification state is unavailable.");
-        _adminNotificationsPage = new AdminNotificationsViewModel(AdminNotifications);
-        _adminNotificationsPage.ShiftSessionRequested += OnShiftSessionRequested;
-        return _adminNotificationsPage;
-    }
-
-    private void OnShiftSessionRequested(Guid sessionId)
-    {
-        var operationsItem = NavItems.FirstOrDefault(item => item.Tag == "CashierOperations");
-        if (operationsItem is not null) SelectNavItem(operationsItem);
-        _cashierOperationsPage ??= new AdminCashierOperationsViewModel(_storeClient, _notifications);
-        _ = _cashierOperationsPage.OpenSessionAsync(sessionId);
-    }
-
-    private void OnAdminNotificationsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(AdminNotificationState.UnreadCount)) return;
-        OnPropertyChanged(nameof(AdminUnreadCount));
-        OnPropertyChanged(nameof(HasAdminUnreadNotifications));
-        OnPropertyChanged(nameof(AdminNotificationBadgeDisplay));
-    }
+    private void OnClockTimerTick(object? sender, EventArgs e) => OnPropertyChanged(nameof(StoreClockDisplay));
 
     public void Dispose()
     {
@@ -450,23 +332,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         _disposed = true;
         _clockTimer.Stop();
         _clockTimer.Tick -= OnClockTimerTick;
-        CashierShift.PropertyChanged -= OnCashierShiftChanged;
         _session.Changed -= OnSessionChanged;
         if (Application.Current is { } application)
             application.ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         _salesPage?.Dispose();
-        _cashierShiftPage?.Dispose();
-        _cashierOperationsPage?.Dispose();
-        if (_adminNotificationsPage is not null)
-        {
-            _adminNotificationsPage.ShiftSessionRequested -= OnShiftSessionRequested;
-            _adminNotificationsPage.Dispose();
-        }
-        if (AdminNotifications is not null)
-        {
-            AdminNotifications.PropertyChanged -= OnAdminNotificationsChanged;
-            AdminNotifications.Dispose();
-        }
     }
 
 }

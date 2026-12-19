@@ -145,7 +145,7 @@ public sealed class CashierShiftView : UserControl
         var type = new SelectDropdown();
         type.Bind(SelectDropdown.ItemsSourceProperty, new Binding("AdjustmentTypes"));
         type.Bind(SelectDropdown.SelectedItemProperty, new Binding("SelectedAdjustmentType") { Mode = BindingMode.TwoWay });
-        type.ItemTemplate = new FuncDataTemplate<ApiCashAdjustmentType>((item, _) => new TextBlock { Text = AdjustmentTypeLabel(item) }, true);
+        type.ItemTemplate = new FuncDataTemplate<ApiCashAdjustmentType>((item, _) => new TextBlock { Text = AdjustmentTypeLabel(item) }, false);
         var amount = new AmountInput { PlaceholderText = "0.00" };
         amount.Bind(AmountInput.ValueProperty, new Binding("AdjustmentAmount") { Mode = BindingMode.TwoWay });
         var note = new TextBox { PlaceholderText = "Required business reason", AcceptsReturn = true, MinHeight = 70, TextWrapping = TextWrapping.Wrap };

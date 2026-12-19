@@ -55,13 +55,13 @@ public sealed class ReportExportServiceTests
         Assert.AreEqual("SALE-1", workbook.Worksheet("Sales").Cell("A2").GetString());
         Assert.AreEqual("Cash", workbook.Worksheet("Sales").Cell("D2").GetString());
         CollectionAssert.AreEqual(
-            new[] { "Sale #", "Date & time", "Sale type", "Payment method", "Cashier", "SKU", "Product / unit", "Price", "Quantity", "Amount" },
-            Enumerable.Range(1, 10).Select(column => workbook.Worksheet("Sales").Cell(1, column).GetString()).ToArray());
+            new[] { "Sale #", "Date & time", "Sale type", "Payment method", "SKU", "Product / unit", "Price", "Quantity", "Amount" },
+            Enumerable.Range(1, 9).Select(column => workbook.Worksheet("Sales").Cell(1, column).GetString()).ToArray());
         Assert.AreEqual("Regular", workbook.Worksheet("Sales").Cell("C2").GetString());
-        Assert.AreEqual("Product (piece)", workbook.Worksheet("Sales").Cell("G2").GetString());
-        Assert.AreEqual(12.5d, workbook.Worksheet("Sales").Cell("H2").GetDouble());
-        Assert.AreEqual(2d, workbook.Worksheet("Sales").Cell("I2").GetDouble());
-        Assert.AreEqual(25d, workbook.Worksheet("Sales").Cell("J2").GetDouble());
+        Assert.AreEqual("Product (piece)", workbook.Worksheet("Sales").Cell("F2").GetString());
+        Assert.AreEqual(12.5d, workbook.Worksheet("Sales").Cell("G2").GetDouble());
+        Assert.AreEqual(2d, workbook.Worksheet("Sales").Cell("H2").GetDouble());
+        Assert.AreEqual(25d, workbook.Worksheet("Sales").Cell("I2").GetDouble());
         Assert.AreEqual("SKU-1", workbook.Worksheet("Inventory").Cell("A2").GetString());
         Assert.AreEqual("Supplier A", workbook.Worksheet("Orders").Cell("A2").GetString());
         Assert.AreEqual("EMP-000001 · Employee One", workbook.Worksheet("Employee Purchases").Cell("A2").GetString());
@@ -96,8 +96,8 @@ public sealed class ReportExportServiceTests
         Assert.AreEqual("Drinks", sheet.Cell("A6").GetString());
         Assert.AreEqual(120d, sheet.Cell("B6").Value.GetNumber());
         Assert.AreEqual(30d, sheet.Cell("C6").Value.GetNumber());
-        Assert.IsTrue(sheet.CellsUsed().Any(cell => cell.GetString() == "Cash remitted"));
-        Assert.IsTrue(sheet.CellsUsed().Any(cell => cell.GetString() == "Cashier One"));
+        Assert.IsTrue(sheet.CellsUsed().Any(cell => cell.GetString() == "Cash debt repayments"));
+        Assert.IsFalse(sheet.CellsUsed().Any(cell => cell.GetString() is "Cash remitted" or "Cashier One"));
     }
 
     [TestMethod]

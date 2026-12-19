@@ -62,7 +62,6 @@ internal sealed class OilServiceHistoryView : UserControl
         table.Columns.Add(CustomerRunningBalancesView.Money<OilServiceJobSummaryResponse>("DISCOUNT", job => job.Discount, false));
         table.Columns.Add(CustomerRunningBalancesView.Money<OilServiceJobSummaryResponse>("TOTAL", job => job.Total, false));
         table.Columns.Add(PagedTableColumn.CreateStatus<OilServiceJobSummaryResponse>(job => job.StatusDisplay, new GridLength(125)));
-        table.Columns.Add(TextColumn("CREATED BY", job => job.CreatedBy));
         Grid.SetRow(table, 1);
         Content = new Grid
         {
@@ -88,7 +87,7 @@ internal sealed class OilServiceHistoryView : UserControl
         content.Children.Add(new StatusBadge { Status = job.StatusDisplay });
         content.Children.Add(Text($"Pricing: {job.PricingDisplay}"));
         content.Children.Add(Text($"Gross ₱{job.GrossTotal:N2} · Discount ₱{job.Discount:N2} · Net ₱{job.Total:N2}"));
-        content.Children.Add(Text($"Recorded by {job.CreatedBy} · {StoreDateTime.FormatUtc(job.CreatedAtUtc)}"));
+        content.Children.Add(Text($"Recorded {StoreDateTime.FormatUtc(job.CreatedAtUtc)}"));
         if (details.Odometer is { } odometer) content.Children.Add(Text($"Odometer: {odometer:N0}"));
         if (details.Note is { } note) content.Children.Add(Text($"Service note: {note}"));
         if (details.AppliedDiscount is { } discount) content.Children.Add(Text($"Discount reason: {discount.Reason}"));

@@ -27,29 +27,20 @@ public class SalesView : UserControl
         _scanner.Bind(TextBox.TextProperty, new Binding("ScannerText"));
         _scanner.KeyDown += OnScannerKeyDown;
 
-        var gateText = Text("ShiftGateMessage");
-        gateText.TextWrapping = TextWrapping.Wrap;
-        var gate = new Border { Padding = new Thickness(12, 9), Child = gateText };
-        gate.Bind(Visual.IsVisibleProperty, new Binding("ShowShiftGate"));
-        gate.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary"));
-        gate.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("Border"));
-        gate.BorderThickness = new Thickness(1);
-        gate.CornerRadius = new CornerRadius(7);
         var body = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,410"),
             ColumnSpacing = 16,
             Children = { Card(Catalog()), At(Card(CurrentSale()), 1) }
         };
-        Grid.SetRow(gate, 1);
-        Grid.SetRow(body, 2);
+        Grid.SetRow(body, 1);
 
         Content = new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,*"),
             Margin = new Thickness(30),
             RowSpacing = 14,
-            Children = { _scanner, gate, body }
+            Children = { _scanner, body }
         };
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += (_, _) => FocusScanner();
@@ -84,7 +75,7 @@ public class SalesView : UserControl
                 Children =
                 {
                     new StackPanel { Children = { Text("Name", FontWeight.SemiBold), Text("CatalogDetails", resource: "MutedForeground") } },
-                    At(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Text("RegularPrice", FontWeight.SemiBold, format: "Selling ₱{0:N2}"), Text("EmployeePrice", resource: "MutedForeground", format: "Employee ₱{0:N2}") } }, 1),
+                    At(Text("RegularPrice", FontWeight.SemiBold, format: "Selling ₱{0:N2}"), 1),
                     add
                 }
             }
@@ -154,7 +145,7 @@ public class SalesView : UserControl
         discountSummary.Bind(IsVisibleProperty, new Binding("ShowDiscountSummary"));
         var status = Text("StatusMessage", resource: "MutedForeground"); status.TextWrapping = TextWrapping.Wrap;
         var complete = Button("Complete sale", "CompleteSaleCommand", true);
-        complete.Bind(Avalonia.Controls.Button.IsEnabledProperty, new Binding("CanCheckout"));
+        complete.Bind(Avalonia.Controls.Button.IsEnabledProperty, new Binding("!IsBusy"));
         var completeHost = new StackPanel
         {
             HorizontalAlignment = HorizontalAlignment.Right,

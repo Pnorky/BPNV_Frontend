@@ -125,9 +125,9 @@ public sealed class ApiStockMovementsView : UserControl
             SearchTextSelector = item => item is ProductResponse value ? $"{value.Name} {value.Sku} {value.SupplierName}" : "",
             ItemTemplate = new FuncDataTemplate<ProductResponse>((value, _) => new TextBlock
             {
-                Text = $"{value.Name} | {value.Sku}",
+                Text = value is null ? "" : $"{value.Name} | {value.Sku}",
                 VerticalAlignment = VerticalAlignment.Center
-            }, true)
+            }, false)
         };
         product.Bind(SearchableSelect.ItemsSourceProperty, new Binding("Products"));
         product.Bind(SearchableSelect.SelectedItemProperty, new Binding("SpoilageProduct"));
@@ -136,16 +136,16 @@ public sealed class ApiStockMovementsView : UserControl
             PlaceholderText = "Select unit",
             ItemTemplate = new FuncDataTemplate<ProductUnitResponse>((value, _) => new TextBlock
             {
-                Text = $"{value.Label} · {value.PiecesPerUnit:N0} pcs",
+                Text = value is null ? "" : $"{value.Label} · {value.PiecesPerUnit:N0} pcs",
                 VerticalAlignment = VerticalAlignment.Center
-            }, true)
+            }, false)
         };
         unit.Bind(SearchableSelect.ItemsSourceProperty, new Binding("SpoilageUnits"));
         unit.Bind(SearchableSelect.SelectedItemProperty, new Binding("SpoilageUnit"));
         var location = new SearchableSelect
         {
             PlaceholderText = "Select location",
-            ItemTemplate = new FuncDataTemplate<StockLocationOption>((value, _) => new TextBlock { Text = value.Label }, true)
+            ItemTemplate = new FuncDataTemplate<StockLocationOption>((value, _) => new TextBlock { Text = value?.Label }, false)
         };
         location.Bind(SearchableSelect.ItemsSourceProperty, new Binding("StockLocations"));
         location.Bind(SearchableSelect.SelectedItemProperty, new Binding("SpoilageLocation"));
@@ -160,7 +160,7 @@ public sealed class ApiStockMovementsView : UserControl
             {
                 Text = SpoilageReasonLabel(value),
                 VerticalAlignment = VerticalAlignment.Center
-            }, true)
+            }, false)
         };
         reason.Bind(SearchableSelect.ItemsSourceProperty, new Binding("SpoilageReasons"));
         reason.Bind(SearchableSelect.SelectedItemProperty, new Binding("SpoilageReason"));

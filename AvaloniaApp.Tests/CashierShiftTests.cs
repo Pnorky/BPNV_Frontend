@@ -144,24 +144,18 @@ public sealed class CashierShiftTests
     }
 
     [TestMethod]
-    public async Task SalesCheckoutTracksSharedOpenSessionState()
+    public async Task SalesCheckoutValidatesTheCartWithoutRequestingAShift()
     {
-        var open = Session(ApiCashierShiftSessionStatus.Open);
         var (api, _) = await CreateApiAsync(request => request.RequestUri!.AbsolutePath switch
         {
-            "/api/cashier-shifts/clock-status" => Json(Status(open)),
             "/api/products/pos" => Json(new PagedResponse<PosProductResponse>([], 1, 200, 0)),
             "/api/employees" => Json<IReadOnlyList<EmployeeResponse>>([]),
             _ => throw new InvalidOperationException(request.RequestUri.AbsolutePath)
         });
-        var state = new CashierShiftState(api);
-        using var sales = new SalesViewModel(api, new TestNotificationService(), state);
+        using var sales = new SalesViewModel(api, new TestNotificationService());
 
-        Assert.IsFalse(sales.CanCheckout);
-        await state.RefreshAsync();
-
-        Assert.IsTrue(sales.CanCheckout);
-        Assert.IsFalse(sales.ShowShiftGate);
+        await sales.CompleteSaleCommand.ExecuteAsync(null);
+        Assert.AreEqual("Add at least one unit before completing the sale.", sales.StatusMessage);
     }
 
     [TestMethod]

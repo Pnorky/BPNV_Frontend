@@ -25,7 +25,6 @@ public sealed class EmployeeDebtPaymentHistoryDialog : Window
         table.Columns.Add(PagedTableColumn.Create<EmployeeDebtPaymentResponse, string>("AMOUNT", item => item.AmountDisplay, new GridLength(1, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<EmployeeDebtPaymentResponse, string>("METHOD", item => item.PaymentMethod.ToString(), new GridLength(1, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<EmployeeDebtPaymentResponse, string>("REFERENCE", item => item.ReferenceDisplay, new GridLength(1.3, GridUnitType.Star)));
-        table.Columns.Add(PagedTableColumn.Create<EmployeeDebtPaymentResponse, string>("RECORDED BY", item => item.RecordedByName, new GridLength(2.2, GridUnitType.Star)));
         table.Columns.Add(PagedTableColumn.Create<EmployeeDebtPaymentResponse, string>("NOTE", item => item.NoteDisplay, new GridLength(1.5, GridUnitType.Star)));
         var close = new ActionButton("Close", ActionButtonVariant.Secondary);
         close.Click += (_, _) => Close();

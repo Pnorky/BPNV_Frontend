@@ -22,13 +22,10 @@ public partial class CustomerPaymentViewModel : ObservableObject
     [ObservableProperty] private string _statusMessage = "Select a customer and enter the payment details.";
 
     public IReadOnlyList<ApiCustomerPaymentMethod> PaymentMethods { get; }
-    public bool IsCashierCollection { get; }
     public string OutstandingDisplay => SelectedCustomer is null ? "₱0.00" : SelectedCustomer.OutstandingDisplay;
     public string PaymentAmountDisplay => $"₱{Amount.GetValueOrDefault():N2}";
     public string RemainingBalanceDisplay => $"₱{Math.Max(0, SelectedCustomer?.OutstandingBalance - Amount.GetValueOrDefault() ?? 0):N2}";
-    public string CashAvailabilityMessage => IsCashierCollection
-        ? "Cash requires an issued receipt number and an open cashier shift."
-        : "Admin cash collections require an issued receipt number and are not included in cashier shifts.";
+    public string CashAvailabilityMessage => "Cash requires an issued receipt number.";
     public bool IsCash => SelectedPaymentMethod == ApiCustomerPaymentMethod.Cash;
     public bool RequiresReference => SelectedPaymentMethod is ApiCustomerPaymentMethod.GCash or
         ApiCustomerPaymentMethod.BankTransfer or ApiCustomerPaymentMethod.Card;
@@ -39,11 +36,10 @@ public partial class CustomerPaymentViewModel : ObservableObject
         (!RequiresReference || !string.IsNullOrWhiteSpace(ReferenceNumber)) &&
         (!IsCheck || !string.IsNullOrWhiteSpace(CheckBank) && !string.IsNullOrWhiteSpace(CheckNumber));
 
-    public CustomerPaymentViewModel(StoreApiClient api, INotificationService notifications, bool isCashier)
+    public CustomerPaymentViewModel(StoreApiClient api, INotificationService notifications)
     {
         _api = api;
         _notifications = notifications;
-        IsCashierCollection = isCashier;
         PaymentMethods = Enum.GetValues<ApiCustomerPaymentMethod>();
         _selectedPaymentMethod = PaymentMethods[0];
         _ = LoadAsync();

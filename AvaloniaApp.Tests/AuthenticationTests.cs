@@ -142,9 +142,9 @@ public sealed class AuthenticationTests
     }
 
     [TestMethod]
-    [DataRow("Cashier", "Dashboard,CashierShift,Sales,CashierSales,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices,EmployeeBalances,Reports")]
-    [DataRow("Inventory", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,StatementOfAccount,EmployeeBalances,Reports,Employees,Categories")]
-    [DataRow("Admin", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices,EmployeeBalances,Reports,AdminNotifications,CashierShiftManagement,CashierOperations,Employees,Categories,FuelPrices,Users")]
+    [DataRow("Cashier", "Dashboard,Sales,CashierSales,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices")]
+    [DataRow("Inventory", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,StatementOfAccount,Reports,Categories")]
+    [DataRow("Admin", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices,Reports,Categories,FuelPrices,Users")]
     public async Task DashboardNavigationMatchesRole(string role, string expectedTags)
     {
         var (client, session) = CreateClient(_ => JsonResponse(Tokens("access", "refresh", role)));
@@ -167,8 +167,6 @@ public sealed class AuthenticationTests
             Assert.IsNotNull(viewModel.CurrentPage, $"Navigation did not create a page for {item.Tag}.");
             if (item.Tag == "InventorySuppliers") Assert.IsInstanceOfType<SuppliersViewModel>(viewModel.CurrentPage);
             if (item.Tag == "InventoryDeliveryHistory") Assert.IsInstanceOfType<DeliveryHistoryViewModel>(viewModel.CurrentPage);
-            if (item.Tag == "Employees") Assert.IsInstanceOfType<EmployeesViewModel>(viewModel.CurrentPage);
-            if (item.Tag == "EmployeeBalances") Assert.IsInstanceOfType<EmployeeBalancesViewModel>(viewModel.CurrentPage);
             if (item.Tag == "CustomerAccounts")
             {
                 var accounts = Assert.IsInstanceOfType<CustomerAccountsViewModel>(viewModel.CurrentPage);
@@ -205,7 +203,7 @@ public sealed class AuthenticationTests
 
         Assert.IsTrue(inventoryViewModel.SidebarCollapsed);
         CollectionAssert.AreEqual(
-            new[] { "Dashboard", "InventoryProducts", "CustomerAccounts", "StatementOfAccount", "EmployeeBalances", "Reports", "Employees", "Categories" },
+            new[] { "Dashboard", "InventoryProducts", "CustomerAccounts", "StatementOfAccount", "Reports", "Categories" },
             inventoryViewModel.NavItems.Select(item => item.Tag).ToArray());
         inventoryViewModel.OpenInventorySection("InventoryDeliveryHistory");
 

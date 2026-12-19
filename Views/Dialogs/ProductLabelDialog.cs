@@ -27,7 +27,7 @@ public sealed class ProductLabelDialog : Window
         var unit = new SearchableSelect { PlaceholderText = "Select active unit" };
         unit.Bind(SearchableSelect.ItemsSourceProperty, new Binding(nameof(ProductLabelViewModel.Units)));
         unit.Bind(SearchableSelect.SelectedItemProperty, new Binding(nameof(ProductLabelViewModel.SelectedUnit)));
-        unit.ItemTemplate = new FuncDataTemplate<ProductUnitResponse>((item, _) =>
+        unit.ItemTemplate = new FuncDataTemplate<ProductUnitResponse>((item, _) => item is null ? new TextBlock() :
             new StackPanel
             {
                 Spacing = 2,
@@ -36,7 +36,7 @@ public sealed class ProductLabelDialog : Window
                     new TextBlock { Text = item.Label },
                     Muted(string.IsNullOrWhiteSpace(item.Barcode) ? "No barcode yet" : item.Barcode)
                 }
-            }, true);
+            }, false);
         var generate = Action("Generate missing barcode", nameof(ProductLabelViewModel.GenerateCommand));
         var replace = Action("Replace barcode", nameof(ProductLabelViewModel.ReplaceCommand));
         var image = Action("Export image", nameof(ProductLabelViewModel.ExportImageCommand));

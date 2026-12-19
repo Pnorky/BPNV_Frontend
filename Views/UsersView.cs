@@ -212,7 +212,7 @@ public sealed class UsersView : UserControl
             {
                 new StackPanel { Spacing = 3, Children = { title, description } },
                 Field("DISPLAY NAME", "Editor.DisplayName", "e.g. Maria Santos"),
-                Field("USERNAME", "Editor.Username", "Used to sign in"),
+                Field("USERNAME", "Editor.Username", "Use counter for the shared Cashier login"),
                 new StackPanel { Spacing = 6, Children = { Label("ROLE"), role } },
                 new StackPanel { Spacing = 6, Children = { Label("PASSWORD"), PasswordField(), passwordHelp } },
                 active,

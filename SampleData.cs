@@ -101,9 +101,8 @@ public static class SampleData
     public static List<NavItem> NavItems => new()
     {
         new() { Icon = "LayoutDashboard", Text = "Overview", Tag = "Dashboard", Group = "Workspace" },
-        new() { Icon = "Clock3", Text = "Cashier Shift", Tag = "CashierShift", Group = "Sales" },
         new() { Icon = "ShoppingBasket", Text = "Sale", Tag = "Sales" },
-        new() { Icon = "Receipt", Text = "My Sales", Tag = "CashierSales" },
+        new() { Icon = "Receipt", Text = "Sales History", Tag = "CashierSales" },
         new() { Icon = "Boxes", Text = "Inventory", Tag = "InventoryProducts", Group = "Inventory" },
         new() { Icon = "Package", Text = "Products", Tag = "InventoryProducts", IsChild = true, Group = "Catalog" },
         new() { Icon = "PackagePlus", Text = "Add Product", Tag = "InventoryAddProduct", IsChild = true },
@@ -118,12 +117,7 @@ public static class SampleData
         new() { Icon = "FileText", Text = "Statements of Account", Tag = "StatementOfAccount" },
         new() { Icon = "CircleDollarSign", Text = "Enter Payment", Tag = "CustomerPayment" },
         new() { Icon = "Wrench", Text = "Oil Services", Tag = "OilServices", Group = "Services" },
-        new() { Icon = "HandCoins", Text = "Employee Balances", Tag = "EmployeeBalances", Group = "Employee Accounts" },
         new() { Icon = "ChartColumn", Text = "Reports", Tag = "Reports", Group = "Insights" },
-        new() { Icon = "Bell", Text = "Notifications", Tag = "AdminNotifications", Group = "Cashier Management" },
-        new() { Icon = "CalendarClock", Text = "Cashier Shifts", Tag = "CashierShiftManagement" },
-        new() { Icon = "ReceiptText", Text = "Cashier Operations", Tag = "CashierOperations" },
-        new() { Icon = "Users", Text = "Employees", Tag = "Employees", Group = "Administration" },
         new() { Icon = "Tags", Text = "Categories", Tag = "Categories" },
         new() { Icon = "Fuel", Text = "Fuel Prices", Tag = "FuelPrices" },
         new() { Icon = "User", Text = "Users", Tag = "Users" },

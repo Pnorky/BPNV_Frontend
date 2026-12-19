@@ -271,7 +271,6 @@ public sealed class CustomerAccountChargesView : UserControl
         totalColumn.HorizontalAlignment = HorizontalAlignment.Right;
         table.Columns.Add(totalColumn);
         table.Columns.Add(PagedTableColumn.CreateStatus<CustomerAccountChargeResponse>(item => item.StatusDisplay, new GridLength(110)));
-        table.Columns.Add(PagedTableColumn.Create<CustomerAccountChargeResponse, string>("CREATED BY", item => item.CreatedByName, Star(1.1)));
 
         var voidReason = Input("VoidReason", "Required reason for voiding the selected unallocated charge", 500);
         var voidButton = Button("Void selected charge", "VoidSelectedCommand");

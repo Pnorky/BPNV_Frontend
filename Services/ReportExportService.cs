@@ -546,31 +546,29 @@ public static class ReportExportService
                             }
                         });
 
-                        if (report.IncludesCashAccountability)
+                        content.Item().Text("Daily sales and payments").Bold().FontSize(11);
+                        content.Item().Table(table =>
                         {
-                            content.Item().Text("Daily cash accountability").Bold().FontSize(11);
-                            content.Item().Table(table =>
+                            table.ColumnsDefinition(columns =>
                             {
-                                table.ColumnsDefinition(columns =>
-                                {
-                                    columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn();
-                                    columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn();
-                                    columns.RelativeColumn(); columns.RelativeColumn(1.4f);
-                                });
-                                table.Header(header =>
-                                {
-                                    foreach (var label in new[] { "Business Date", "Total Sales", "Cash Sales", "GCash Payments", "Approved Expenses", "Cash Remitted", "Cash Difference", "Assigned Cashiers" })
-                                        PdfHeader(header.Cell(), label);
-                                });
-                                foreach (var day in report.Days.Where(day => dates.Contains(day.BusinessDate)))
-                                {
-                                    PdfCell(table.Cell(), day.DateDisplay); PdfCell(table.Cell(), day.TotalSales.ToString("₱#,##0.00"));
-                                    PdfCell(table.Cell(), day.CashSales.ToString("₱#,##0.00")); PdfCell(table.Cell(), day.GCashPayments.ToString("₱#,##0.00"));
-                                    PdfCell(table.Cell(), day.ApprovedExpenses.ToString("₱#,##0.00")); PdfCell(table.Cell(), MoneyOrDash(day.CashRemitted));
-                                    PdfCell(table.Cell(), MoneyOrDash(day.Variance)); PdfCell(table.Cell(), day.CashiersDisplay);
-                                }
+                                for (var index = 0; index < 7; index++) columns.RelativeColumn();
                             });
-                        }
+                            table.Header(header =>
+                            {
+                                foreach (var label in new[] { "Business Date", "Total Sales", "Cash Sales", "GCash Payments", "Employee Owed", "Cash Debt Repayments", "GCash Debt Repayments" })
+                                    PdfHeader(header.Cell(), label);
+                            });
+                            foreach (var day in report.Days.Where(day => dates.Contains(day.BusinessDate)))
+                            {
+                                PdfCell(table.Cell(), day.DateDisplay);
+                                PdfCell(table.Cell(), day.TotalSales.ToString("₱#,##0.00"));
+                                PdfCell(table.Cell(), day.CashSales.ToString("₱#,##0.00"));
+                                PdfCell(table.Cell(), day.GCashPayments.ToString("₱#,##0.00"));
+                                PdfCell(table.Cell(), day.EmployeeOwedSales.ToString("₱#,##0.00"));
+                                PdfCell(table.Cell(), day.CashEmployeeDebtRepayments.ToString("₱#,##0.00"));
+                                PdfCell(table.Cell(), day.GCashEmployeeDebtRepayments.ToString("₱#,##0.00"));
+                            }
+                        });
                     });
                     page.Footer().AlignCenter().Text(text => { text.Span("Page "); text.CurrentPageNumber(); text.Span(" of "); text.TotalPages(); });
                 });
@@ -623,7 +621,7 @@ public static class ReportExportService
     private static void CreateSalesSheet(XLWorkbook workbook, SalesReportResponse sales)
     {
         var sheet = workbook.Worksheets.Add("Sales");
-        string[] headers = ["Sale #", "Date & time", "Sale type", "Payment method", "Cashier", "SKU", "Product / unit", "Price", "Quantity", "Amount"];
+        string[] headers = ["Sale #", "Date & time", "Sale type", "Payment method", "SKU", "Product / unit", "Price", "Quantity", "Amount"];
         WriteHeaders(sheet, headers);
 
         var row = 2;
@@ -638,25 +636,24 @@ public static class ReportExportService
                     sheet.Cell(row, 2).Value = StoreDateTime.ToStoreTimeFromUtc(sale.SoldAtUtc);
                     sheet.Cell(row, 3).Value = sale.CustomerType.ToString();
                     sheet.Cell(row, 4).Value = sale.PaymentMethodDisplay;
-                    sheet.Cell(row, 5).Value = sale.SoldByName;
                 }
-                sheet.Cell(row, 6).Value = line.Sku;
-                sheet.Cell(row, 7).Value = $"{line.ProductName} ({line.UnitLabel})";
-                sheet.Cell(row, 8).Value = line.UnitPrice;
-                sheet.Cell(row, 9).Value = line.BasePieceQuantity;
-                sheet.Cell(row, 10).Value = line.LineTotal;
+                sheet.Cell(row, 5).Value = line.Sku;
+                sheet.Cell(row, 6).Value = $"{line.ProductName} ({line.UnitLabel})";
+                sheet.Cell(row, 7).Value = line.UnitPrice;
+                sheet.Cell(row, 8).Value = line.BasePieceQuantity;
+                sheet.Cell(row, 9).Value = line.LineTotal;
                 row++;
                 firstLine = false;
             }
         }
 
         sheet.Column(2).Style.DateFormat.Format = StoreDateTime.ExcelTimestampFormat;
-        sheet.Column(8).Style.NumberFormat.Format = "₱#,##0.00";
-        sheet.Column(10).Style.NumberFormat.Format = "₱#,##0.00";
+        sheet.Column(7).Style.NumberFormat.Format = "₱#,##0.00";
+        sheet.Column(9).Style.NumberFormat.Format = "₱#,##0.00";
         StyleDataSheet(sheet, headers.Length, row - 1);
 
         // Keep report columns readable even when the data values are short.
-        var widths = new[] { 18, 32, 14, 18, 20, 18, 28, 12, 12, 14 };
+        var widths = new[] { 18, 32, 14, 18, 18, 28, 12, 12, 14 };
         for (var column = 1; column <= widths.Length; column++)
             sheet.Column(column).Width = widths[column - 1];
         sheet.Range(1, 1, row - 1, headers.Length).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
@@ -903,15 +900,8 @@ public static class ReportExportService
         sheet.Range(4, 1, row - 1, lastColumn).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
         sheet.Range(4, 1, row - 1, lastColumn).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-        if (!report.IncludesCashAccountability)
-        {
-            sheet.Column(1).Width = 20;
-            for (var index = 2; index <= lastColumn; index++) sheet.Column(index).Width = 18;
-            return;
-        }
-
         row += 2;
-        string[] headers = ["Business date", "Total sales", "Cash sales", "GCash payments", "Employee owed", "Cash debt repayments", "GCash debt repayments", "Approved expenses", "Cash remitted", "Expected cash", "Actual cash", "Cash difference", "Assigned cashiers"];
+        string[] headers = ["Business date", "Total sales", "Cash sales", "GCash payments", "Employee owed", "Cash debt repayments", "GCash debt repayments"];
         for (var index = 0; index < headers.Length; index++) sheet.Cell(row, index + 1).Value = headers[index];
         sheet.Range(row, 1, row, headers.Length).Style.Font.Bold = true;
         sheet.Range(row, 1, row, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F59E0B");
@@ -923,14 +913,10 @@ public static class ReportExportService
             sheet.Cell(row, 4).Value = day.GCashPayments; sheet.Cell(row, 5).Value = day.EmployeeOwedSales;
             sheet.Cell(row, 6).Value = day.CashEmployeeDebtRepayments;
             sheet.Cell(row, 7).Value = day.GCashEmployeeDebtRepayments;
-            sheet.Cell(row, 8).Value = day.ApprovedExpenses;
-            SetNullableMoney(sheet.Cell(row, 9), day.CashRemitted); SetNullableMoney(sheet.Cell(row, 10), day.ExpectedCash);
-            SetNullableMoney(sheet.Cell(row, 11), day.ActualCash); SetNullableMoney(sheet.Cell(row, 12), day.Variance);
-            sheet.Cell(row, 13).Value = day.CashiersDisplay;
         }
         sheet.Column(1).Style.DateFormat.Format = "mmm d, yyyy";
         sheet.Column(1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-        sheet.Columns(2, 12).Style.NumberFormat.Format = "₱#,##0.00";
+        sheet.Columns(2, headers.Length).Style.NumberFormat.Format = "₱#,##0.00";
         column = 2;
         foreach (var date in dates)
         {
@@ -940,17 +926,10 @@ public static class ReportExportService
             column += 2;
         }
         sheet.Column(1).Width = 18;
-        for (var index = 2; index <= 12; index++) sheet.Column(index).Width = 16;
-        sheet.Column(13).Width = 24;
+        for (var index = 2; index <= Math.Max(lastColumn, headers.Length); index++)
+            sheet.Column(index).Width = index is 6 or 7 ? 24 : 16;
     }
 
-    private static void SetNullableMoney(IXLCell cell, decimal? value)
-    {
-        if (value.HasValue) cell.Value = value.Value;
-        else cell.Value = "-";
-    }
-
-    private static string MoneyOrDash(decimal? value) => value.HasValue ? value.Value.ToString("₱#,##0.00") : "-";
 
     private static void WriteHeaders(IXLWorksheet sheet, IReadOnlyList<string> headers)
     {

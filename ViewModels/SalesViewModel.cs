@@ -11,10 +11,9 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AvaloniaApp.ViewModels;
 
-public partial class ApiCartLine(PosProductResponse product, ProductUnitResponse unit, ApiCustomerType customerType) : ObservableObject
+public partial class ApiCartLine(PosProductResponse product, ProductUnitResponse unit) : ObservableObject
 {
     [ObservableProperty] private int _count = 1;
-    [ObservableProperty] private decimal _unitPrice = PriceFor(unit, customerType);
 
     public PosProductResponse Product { get; } = product;
     public ProductUnitResponse Unit { get; } = unit;
@@ -22,15 +21,13 @@ public partial class ApiCartLine(PosProductResponse product, ProductUnitResponse
     public string ProductName => Product.Name;
     public string UnitLabel => Unit.Label;
     public int BasePieceQuantity => Count * Unit.PiecesPerUnit;
+    public decimal UnitPrice => Unit.RegularPrice;
     public decimal Amount => Count * UnitPrice;
     public string UnitPriceDisplay => $"₱{UnitPrice:N2}";
     public string AmountDisplay => $"₱{Amount:N2}";
     public string ConversionDisplay => Unit.PiecesPerUnit == 1 ? "1 piece each" : $"{Unit.PiecesPerUnit} pieces each";
 
     partial void OnCountChanged(int value) => NotifyTotals();
-    partial void OnUnitPriceChanged(decimal value) => NotifyTotals();
-
-    public void ApplyCustomerType(ApiCustomerType customerType) => UnitPrice = PriceFor(Unit, customerType);
 
     private void NotifyTotals()
     {
@@ -40,10 +37,6 @@ public partial class ApiCartLine(PosProductResponse product, ProductUnitResponse
         OnPropertyChanged(nameof(AmountDisplay));
     }
 
-    public static decimal PriceFor(ProductUnitResponse unit, ApiCustomerType customerType) =>
-        customerType == ApiCustomerType.Employee && unit.EmployeePrice > 0
-            ? unit.EmployeePrice
-            : unit.RegularPrice;
 }
 
 public partial class SalesViewModel : ObservableObject, IDisposable
@@ -53,25 +46,14 @@ public partial class SalesViewModel : ObservableObject, IDisposable
     private IReadOnlyList<PosProductResponse> _products = [];
     private Guid? _idempotencyKey;
     private bool _suppressCartMutation;
-    private readonly CashierShiftState? _cashierShift;
 
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _scannerText = "";
-    [ObservableProperty] private ApiCustomerType _selectedCustomerType = ApiCustomerType.Regular;
-    [ObservableProperty] private EmployeeResponse? _selectedEmployee;
-    [ObservableProperty] private IReadOnlyList<EmployeeResponse> _employees = [];
-    [ObservableProperty] private IReadOnlyList<CustomerResponse> _customers = [];
-    [ObservableProperty] private CustomerResponse? _selectedCustomer;
-    [ObservableProperty] private IReadOnlyList<CustomerVehicleResponse> _customerVehicles = [];
-    [ObservableProperty] private CustomerVehicleResponse? _selectedCustomerVehicle;
     [ObservableProperty] private IReadOnlyList<PosProductResponse> _filteredProducts = [];
     [ObservableProperty] private string _statusMessage = "Loading the current POS catalog...";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isCatalogLoading;
 
-    public IReadOnlyList<ApiCustomerType> CustomerTypes { get; } = Enum.GetValues<ApiCustomerType>();
-    public bool IsEmployeeSale => SelectedCustomerType == ApiCustomerType.Employee;
-    public bool IsRegularSale => !IsEmployeeSale;
     public ObservableCollection<ApiCartLine> Cart { get; } = [];
     public TransactionDiscountViewModel Discount { get; } = new();
     public string CartSummary => Cart.Count == 0 ? "No units added" : $"{Cart.Sum(line => line.Count)} units / {Cart.Sum(line => line.BasePieceQuantity)} pieces";
@@ -82,43 +64,18 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         ? Discount.Validate(Subtotal) ?? $"Subtotal ₱{Subtotal:N2} · Discount ₱{Discount.Amount(Subtotal):N2}"
         : "";
     public bool ShowDiscountSummary => Discount.ApplyDiscount;
-    public bool CanCheckout => _cashierShift?.CanCheckout == true;
-    public bool ShowShiftGate => !CanCheckout;
-    public string ShiftGateMessage => _cashierShift?.ErrorMessage ?? "Clock in to your assigned cashier shift before completing a sale.";
     public event EventHandler? ScannerFocusRequested;
 
-    public SalesViewModel(StoreApiClient api, INotificationService notifications, CashierShiftState? cashierShift = null)
+    public SalesViewModel(StoreApiClient api, INotificationService notifications)
     {
         _api = api;
         _notifications = notifications;
-        _cashierShift = cashierShift;
-        if (_cashierShift is not null) _cashierShift.PropertyChanged += OnCashierShiftChanged;
         Cart.CollectionChanged += OnCartChanged;
         Discount.PropertyChanged += OnDiscountChanged;
         _ = LoadCatalogAsync();
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
-
-    partial void OnSelectedCustomerTypeChanged(ApiCustomerType value)
-    {
-        if (value != ApiCustomerType.Employee) SelectedEmployee = null;
-        if (value == ApiCustomerType.Employee) { SelectedCustomer = null; SelectedCustomerVehicle = null; CustomerVehicles = []; }
-        foreach (var line in Cart) line.ApplyCustomerType(value);
-        OnPropertyChanged(nameof(IsEmployeeSale));
-        OnPropertyChanged(nameof(IsRegularSale));
-        NotifyCartTotals();
-        MarkCartChanged();
-    }
-
-    partial void OnSelectedEmployeeChanged(EmployeeResponse? value) => MarkCartChanged();
-    partial void OnSelectedCustomerChanged(CustomerResponse? value)
-    {
-        SelectedCustomerVehicle = null;
-        _ = LoadCustomerVehiclesAsync(value);
-        MarkCartChanged();
-    }
-    partial void OnSelectedCustomerVehicleChanged(CustomerVehicleResponse? value) => MarkCartChanged();
 
     [RelayCommand]
     public async Task LoadCatalogAsync()
@@ -129,15 +86,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         IsCatalogLoading = true;
         try
         {
-            var productsTask = _api.GetPosProductsAsync(pageSize: 200);
-            var employeesTask = _api.GetEmployeesAsync();
-            var customersTask = _api.GetCustomersAsync(pageSize: 100);
-            await Task.WhenAll(productsTask, employeesTask, customersTask);
-            var page = await productsTask;
-            _products = page.Items;
-            Employees = (await employeesTask).Where(employee => employee.IsActive).OrderBy(employee => employee.Name).ToArray();
-            Customers = (await customersTask).Items.Where(customer => customer.IsActive).OrderBy(customer => customer.Name).ToArray();
-            ApplyFilter();
+            await RefreshCatalogCoreAsync();
             StatusMessage = $"Loaded {_products.Count} sellable database products. Scan a barcode or add a base piece.";
         }
         catch (Exception exception) when (IsApiFailure(exception))
@@ -244,26 +193,12 @@ public partial class SalesViewModel : ObservableObject, IDisposable
     private async Task CompleteSaleAsync()
     {
         if (IsBusy) return;
-        if (_cashierShift is null || !_cashierShift.CanCheckout)
-        {
-            if (_cashierShift is not null) await _cashierShift.RefreshAsync();
-            if (_cashierShift?.CanCheckout != true)
-            {
-                ShowError("Clock-in required", ShiftGateMessage);
-                return;
-            }
-        }
         if (Cart.Count == 0)
         {
             ShowError("Sale not completed", "Add at least one unit before completing the sale.");
             return;
         }
 
-        if (IsEmployeeSale && SelectedEmployee is null)
-        {
-            ShowError("Employee required", "Select the employee making this purchase before completing the sale.");
-            return;
-        }
         if (Discount.Validate(Subtotal) is { } discountError)
         {
             ShowError("Check the discount", discountError);
@@ -277,20 +212,14 @@ public partial class SalesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var payment = await new PaymentDialog(IsEmployeeSale)
+        var payment = await new PaymentDialog(isEmployeeSale: false)
         {
-            DataContext = new PaymentDialogViewModel(Total, IsEmployeeSale)
+            DataContext = new PaymentDialogViewModel(Total, false)
         }.ShowDialog<PaymentDialogResult?>(owner);
         if (payment is null)
         {
             StatusMessage = "Payment cancelled. The sale remains in the cart.";
             RequestScannerFocus();
-            return;
-        }
-
-        if (payment.PaymentMethod == ApiPaymentMethod.Charge && SelectedCustomer is null)
-        {
-            ShowError("Customer required", "Select the customer account before completing a charge sale.");
             return;
         }
 
@@ -301,41 +230,29 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         {
             var sale = await _api.CreateSaleAsync(new CreateSaleRequest(
                 _idempotencyKey.Value,
-                SelectedCustomerType,
+                ApiCustomerType.Regular,
                 payment.PaymentMethod,
                 Cart.Select(line => new CreateSaleLineRequest(line.UnitId, line.Count)).ToArray(),
-                IsEmployeeSale ? SelectedEmployee?.Id : null,
-                payment.Reference,
-                payment.EmployeePin,
-                payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomer?.Id : null,
-                payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomerVehicle?.Id : null,
-                 payment.PaymentMethod == ApiPaymentMethod.Charge ? SelectedCustomerVehicle?.PlateOrUnitNumber : null,
-                 discount));
+                Reference: payment.Reference,
+                Discount: discount));
             _suppressCartMutation = true;
             Cart.Clear();
             Discount.Clear();
             _suppressCartMutation = false;
             _idempotencyKey = null;
-            SelectedEmployee = null;
-            SelectedCustomer = null;
-            SelectedCustomerVehicle = null;
             var paymentDescription = sale.PaymentMethod switch
             {
                 ApiPaymentMethod.Cash => "cash payment",
                 ApiPaymentMethod.GCash => "GCash payment",
-                ApiPaymentMethod.Charge => "customer account charge",
-                _ => "employee purchase owed"
+                _ => "payment"
             };
-            StatusMessage = sale.PaymentMethod == ApiPaymentMethod.EmployeeOwed
-                ? $"{sale.SaleNumber} recorded as an employee purchase owed by {SelectedEmployee?.Name ?? "the employee"}. Total: ₱{sale.Total:N2}{(sale.IsIdempotentReplay ? " (confirmed retry)" : "")}."
-                : $"{sale.SaleNumber} completed with {paymentDescription}. Total: ₱{sale.Total:N2}{(sale.IsIdempotentReplay ? " (confirmed retry)" : "")}.";
+            StatusMessage = $"{sale.SaleNumber} completed with {paymentDescription}. Total: ₱{sale.Total:N2}{(sale.IsIdempotentReplay ? " (confirmed retry)" : "")}.";
             _notifications.ShowSuccess("Sale completed", StatusMessage);
             await TryRefreshCatalogAsync();
         }
         catch (ApiClientException exception) when (exception.StatusCode == HttpStatusCode.Conflict)
         {
             ShowError("Sale not completed", exception.Message);
-            if (_cashierShift is not null) await _cashierShift.RefreshAsync();
             await TryRefreshCatalogAsync();
         }
         catch (Exception exception) when (IsApiFailure(exception))
@@ -352,7 +269,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
 
     private void AddUnit(PosProductResponse product, ProductUnitResponse unit)
     {
-        if (ApiCartLine.PriceFor(unit, SelectedCustomerType) < 0)
+        if (unit.RegularPrice < 0)
         {
             StatusMessage = $"{product.Name} has an invalid selling price.";
             return;
@@ -370,7 +287,7 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         }
         else
         {
-            var line = new ApiCartLine(product, unit, SelectedCustomerType);
+            var line = new ApiCartLine(product, unit);
             if (!CanSetCount(line, 1, out var message))
             {
                 StatusMessage = message;
@@ -400,24 +317,9 @@ public partial class SalesViewModel : ObservableObject, IDisposable
 
     private async Task RefreshCatalogCoreAsync()
     {
-        var selectedEmployeeId = SelectedEmployee?.Id;
-        var productsTask = _api.GetPosProductsAsync(pageSize: 200);
-        var employeesTask = _api.GetEmployeesAsync();
-        var customersTask = _api.GetCustomersAsync(pageSize: 100);
-        await Task.WhenAll(productsTask, employeesTask, customersTask);
-        var page = await productsTask;
+        var page = await _api.GetPosProductsAsync(pageSize: 200);
         _products = page.Items;
-        Employees = (await employeesTask).Where(employee => employee.IsActive).OrderBy(employee => employee.Name).ToArray();
-        Customers = (await customersTask).Items.Where(customer => customer.IsActive).OrderBy(customer => customer.Name).ToArray();
-        SelectedEmployee = Employees.FirstOrDefault(employee => employee.Id == selectedEmployeeId);
         ApplyFilter();
-    }
-
-    private async Task LoadCustomerVehiclesAsync(CustomerResponse? customer)
-    {
-        if (customer is null) { CustomerVehicles = []; return; }
-        try { CustomerVehicles = (await _api.GetCustomerVehiclesAsync(customer.Id)).Where(vehicle => vehicle.IsActive).ToArray(); }
-        catch (Exception exception) when (IsApiFailure(exception)) { StatusMessage = FailureMessage(exception); CustomerVehicles = []; }
     }
 
     private async Task TryRefreshCatalogAsync()
@@ -469,15 +371,8 @@ public partial class SalesViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowDiscountSummary));
     }
     private void RequestScannerFocus() => ScannerFocusRequested?.Invoke(this, EventArgs.Empty);
-    private void OnCashierShiftChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        OnPropertyChanged(nameof(CanCheckout));
-        OnPropertyChanged(nameof(ShowShiftGate));
-        OnPropertyChanged(nameof(ShiftGateMessage));
-    }
     public void Dispose()
     {
-        if (_cashierShift is not null) _cashierShift.PropertyChanged -= OnCashierShiftChanged;
         foreach (var line in Cart) line.PropertyChanged -= OnCartLineChanged;
         Cart.CollectionChanged -= OnCartChanged;
         Discount.PropertyChanged -= OnDiscountChanged;

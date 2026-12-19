@@ -23,7 +23,7 @@ internal sealed class TransactionDiscountFields : StackPanel
             ItemTemplate = new FuncDataTemplate<ApiOilServiceDiscountType>((value, _) => new TextBlock
             {
                 Text = value == ApiOilServiceDiscountType.Percentage ? "Percentage" : "Fixed peso amount"
-            }, true)
+            }, false)
         };
         type.Bind(SelectDropdown.SelectedItemProperty, Edit(nameof(TransactionDiscountViewModel.Type)));
         AutomationProperties.SetName(type, "Discount type");

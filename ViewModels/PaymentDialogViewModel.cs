@@ -35,7 +35,7 @@ public partial class PaymentDialogViewModel : ObservableObject
         ? IsEmployeeSale && IsValidPin(EmployeePin)
         : IsCash
         ? AmountTendered is >= 0m && AmountTendered >= Total
-        : IsGcashConfirmed;
+        : IsGCash && IsGcashConfirmed;
     public string TotalDisplay => $"₱{Total:N2}";
     public string ChangeDisplay => $"₱{Change:N2}";
     public string ValidationMessage => SelectedPaymentMethod == ApiPaymentMethod.Charge

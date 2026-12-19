@@ -18,10 +18,11 @@ public sealed class CategoriesView : UserControl
         var kind = new SelectDropdown { Width = 230 };
         kind.Bind(SelectDropdown.ItemsSourceProperty, new Binding(nameof(CategoriesViewModel.CategoryKinds)));
         kind.Bind(SelectDropdown.SelectedItemProperty, new Binding(nameof(CategoriesViewModel.SelectedKind)) { Mode = BindingMode.TwoWay });
+        kind.Bind(IsEnabledProperty, new Binding($"!{nameof(CategoriesViewModel.IsBusy)}"));
         kind.ItemTemplate = new FuncDataTemplate<ApiManagedCategoryKind>((value, _) => new TextBlock
         {
             Text = value == ApiManagedCategoryKind.SalesReport ? "Sales Report" : "Product"
-        }, true);
+        }, false);
         var table = new PagedTable { ItemName = "category", ItemNamePlural = "categories", PageSize = 10, MinTableWidth = 700, IsSelectable = true };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding(nameof(CategoriesViewModel.Categories)));
         table.Bind(PagedTable.SelectedItemProperty, new Binding(nameof(CategoriesViewModel.SelectedCategory)) { Mode = BindingMode.TwoWay });

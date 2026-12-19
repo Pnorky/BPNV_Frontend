@@ -126,7 +126,13 @@ public sealed class PaymentDialogViewModelTests
     [TestMethod]
     public void PosChargeIsRejected()
     {
-        var viewModel = new PaymentDialogViewModel(125.50m) { SelectedPaymentMethod = ApiPaymentMethod.Charge };
+        var viewModel = new PaymentDialogViewModel(125.50m)
+        {
+            SelectedPaymentMethod = ApiPaymentMethod.GCash,
+            IsGcashConfirmed = true
+        };
+        Assert.IsTrue(viewModel.CanConfirm);
+        viewModel.SelectedPaymentMethod = ApiPaymentMethod.Charge;
         Assert.IsFalse(viewModel.CanConfirm);
         viewModel.Reference = " INV-100 ";
         Assert.IsFalse(viewModel.CanConfirm);

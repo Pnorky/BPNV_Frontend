@@ -1139,11 +1139,6 @@ public sealed class StoreApiClientTests
                 "/api/reports/sales" => Json(SalesReport()),
                 "/api/reports/inventory" => Json(InventoryReport()),
                 "/api/reports/orders" => Json(OrderReport()),
-                "/api/reports/employee-purchases" => Json(EmployeePurchaseReport()),
-                "/api/reports/sales-accountability" => Json(new SalesAccountabilityReportResponse(
-                    new(2026, 8, 1), new(2026, 8, 2), [new(2026, 8, 1)], SalesReportCategories.Values,
-                    [], [], false, 0)),
-                "/api/employees" => Json(Array.Empty<EmployeeResponse>()),
                 _ => throw new InvalidOperationException(request.RequestUri.ToString())
             };
         });
@@ -1303,20 +1298,20 @@ public sealed class StoreApiClientTests
         await auth.LoginAsync("cashier", "password");
         var viewModel = new SalesViewModel(new StoreApiClient(auth), new TestNotificationService());
         while (viewModel.IsBusy) await Task.Delay(5);
+        Assert.AreEqual(catalogProduct.Id, viewModel.FilteredProducts.Single().Id);
 
         viewModel.ScannerText = "0003";
         await viewModel.ScanBarcodeAsync();
-        viewModel.SelectedCustomerType = ApiCustomerType.Employee;
 
         Assert.AreEqual(1, viewModel.Cart.Count);
         Assert.AreEqual(3, viewModel.Cart[0].BasePieceQuantity);
-        Assert.AreEqual(25m, viewModel.Cart[0].UnitPrice);
+        Assert.AreEqual(27m, viewModel.Cart[0].UnitPrice);
 
         viewModel.AddProductCommand.Execute(catalogProduct);
 
         Assert.AreEqual(2, viewModel.Cart.Count);
         Assert.AreEqual(4, viewModel.Cart.Sum(line => line.BasePieceQuantity));
-        Assert.AreEqual(34m, viewModel.Cart.Sum(line => line.Amount));
+        Assert.AreEqual(37m, viewModel.Cart.Sum(line => line.Amount));
 
         viewModel.ScannerText = "0003";
         await viewModel.ScanBarcodeAsync();
@@ -1339,14 +1334,6 @@ public sealed class StoreApiClientTests
 
         Assert.AreEqual(220m, package.RegularPrice);
         Assert.AreEqual(96m, package.EmployeePrice);
-    }
-
-    [TestMethod]
-    public void EmployeeUnitPriceFallsBackToRegularWhenUnset()
-    {
-        var unit = new ProductUnitResponse(Guid.NewGuid(), "0001", "piece", 1, 10, 0, true, true);
-
-        Assert.AreEqual(10m, ApiCartLine.PriceFor(unit, ApiCustomerType.Employee));
     }
 
     [TestMethod]

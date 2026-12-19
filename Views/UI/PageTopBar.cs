@@ -53,8 +53,7 @@ public sealed class PageTopBar : UserControl
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            RenderTransform = new TranslateTransform(12, 0)
+            VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(_actions, 2);
 
@@ -65,107 +64,29 @@ public sealed class PageTopBar : UserControl
             HorizontalAlignment = HorizontalAlignment.Right
         };
         storeClock.Bind(TextBlock.TextProperty, new Binding(nameof(DashboardViewModel.StoreClockDisplay)));
-        var shiftElapsed = new TextBlock
+        var businessHours = new TextBlock
         {
-            FontSize = 12,
-            FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(10, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        shiftElapsed.Bind(TextBlock.TextProperty, new Binding(nameof(DashboardViewModel.ShiftElapsedDisplay)));
-        shiftElapsed.Bind(Visual.IsVisibleProperty, new Binding("CashierShift.IsClockedIn"));
-        shiftElapsed.BindResource(TextBlock.ForegroundProperty, "Primary");
-        ToolTip.SetTip(shiftElapsed, "Time clocked in");
-        Grid.SetColumn(shiftElapsed, 1);
-        var clockRow = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Children = { storeClock, shiftElapsed }
-        };
-        var shiftStatus = new TextBlock
-        {
-            Width = 330,
+            Text = "Store hours: 8:00 AM–5:00 PM",
             FontSize = 11,
-            TextWrapping = TextWrapping.NoWrap,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            TextAlignment = TextAlignment.Right,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            HorizontalAlignment = HorizontalAlignment.Right
         };
-        shiftStatus.Bind(TextBlock.TextProperty, new Binding(nameof(DashboardViewModel.ShiftStatusDisplay)));
-        shiftStatus.Bind(Visual.IsVisibleProperty, new Binding(nameof(DashboardViewModel.IsCashier)));
-        shiftStatus.BindResource(TextBlock.ForegroundProperty, "MutedForeground");
-        var shiftTooltip = new TextBlock();
-        shiftTooltip.Bind(TextBlock.TextProperty, new Binding(nameof(DashboardViewModel.ShiftStatusDisplay)));
-        ToolTip.SetTip(shiftStatus, shiftTooltip);
-        var shiftButton = new Button
-        {
-            Content = "Shift",
-            FontSize = 11,
-            Padding = new Thickness(8, 4),
-            MinWidth = 68,
-            Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        shiftButton.Classes.Add("secondary");
-        shiftButton.Bind(Visual.IsVisibleProperty, new Binding(nameof(DashboardViewModel.IsCashier)));
-        shiftButton.Click += (_, _) => NavigationRequested?.Invoke(this, "CashierShift");
-        var notificationBadge = new Border
-        {
-            Width = 16,
-            Height = 16,
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        notificationBadge.Bind(Border.BackgroundProperty, new DynamicResourceExtension("DestructiveRed"));
-        var notificationCount = new TextBlock
-        {
-            FontSize = 9,
-            FontWeight = FontWeight.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        notificationCount.Bind(TextBlock.TextProperty, new Binding(nameof(DashboardViewModel.AdminNotificationBadgeDisplay)));
-        notificationCount.BindResource(TextBlock.ForegroundProperty, "DestructiveForeground");
-        notificationBadge.Child = notificationCount;
-        notificationBadge.Bind(Visual.IsVisibleProperty, new Binding(nameof(DashboardViewModel.HasAdminUnreadNotifications)));
-        var notificationContent = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { new TextBlock { Text = "Notifications", VerticalAlignment = VerticalAlignment.Center }, notificationBadge }
-        };
-        var notificationsButton = new Button { FontSize = 11, Padding = new Thickness(8, 4), Margin = new Thickness(4, 0, 0, 0), Content = notificationContent };
-        notificationsButton.Classes.Add("secondary");
-        notificationsButton.Bind(Visual.IsVisibleProperty, new Binding(nameof(DashboardViewModel.IsAdmin)));
-        notificationsButton.Click += (_, _) => NavigationRequested?.Invoke(this, "AdminNotifications");
-        var clockText = new StackPanel
-        {
-            Width = 330,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { clockRow, shiftStatus }
-        };
+        businessHours.Bind(Visual.IsVisibleProperty, new Binding(nameof(DashboardViewModel.IsCashier)));
+        businessHours.BindResource(TextBlock.ForegroundProperty, "MutedForeground");
         var clockPanel = new StackPanel
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Width = 406,
+            Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { clockText, shiftButton }
+            Children = { storeClock, businessHours }
         };
-        Grid.SetColumn(_actions, 2);
 
         var layout = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"),
             ColumnSpacing = 8,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { title, _filters, _actions, clockPanel, notificationsButton }
+            Children = { title, _filters, _actions, clockPanel }
         };
         Grid.SetColumn(clockPanel, 3);
-        Grid.SetColumn(notificationsButton, 4);
 
         var border = new Border
         {
@@ -217,10 +138,8 @@ public sealed class PageTopBar : UserControl
         ProductCatalogViewModel or AddProductViewModel or StockReceivingViewModel or BatchReceivingViewModel or
         ExcelInventoryImportViewModel or SuppliersViewModel or ApiStockMovementsViewModel or SalesViewModel or
         CustomerAccountsViewModel or CustomerAccountChargesViewModel or CustomerPaymentViewModel or
-        StatementOfAccountViewModel or EmployeesViewModel or EmployeeBalancesViewModel or CategoriesViewModel or
-        FuelPricesViewModel or UsersViewModel or CashierShiftManagementViewModel => nameof(ProductCatalogViewModel.IsBusy),
-        CashierShiftViewModel => $"{nameof(CashierShiftViewModel.Shift)}.{nameof(CashierShiftState.IsLoading)}",
-        AdminCashierOperationsViewModel => nameof(AdminCashierOperationsViewModel.IsWorking),
+        StatementOfAccountViewModel or CategoriesViewModel or
+        FuelPricesViewModel or UsersViewModel => nameof(ProductCatalogViewModel.IsBusy),
         _ => null
     };
 
@@ -230,24 +149,6 @@ public sealed class PageTopBar : UserControl
         {
             case DashboardPageViewModel:
                 yield return Button("Refresh", "RefreshCommand", ActionButtonVariant.Secondary);
-                break;
-            case AdminNotificationsViewModel:
-                yield return Button("Refresh", "RefreshCommand", ActionButtonVariant.Secondary);
-                yield return Button("Mark all read", "MarkAllReadCommand", ActionButtonVariant.Primary);
-                break;
-            case AdminCashierOperationsViewModel:
-                yield return Button("Refresh", "RefreshCommand", ActionButtonVariant.Secondary);
-                break;
-            case SalesViewModel:
-                var pricing = new SearchableSelect { PlaceholderText = "Pricing type", Width = 160 };
-                Bind(pricing, SearchableSelect.ItemsSourceProperty, "CustomerTypes");
-                Bind(pricing, SearchableSelect.SelectedItemProperty, "SelectedCustomerType");
-                yield return pricing;
-                var employee = new SearchableSelect { PlaceholderText = "Select employee", Width = 300 };
-                Bind(employee, SearchableSelect.ItemsSourceProperty, "Employees");
-                Bind(employee, SearchableSelect.SelectedItemProperty, "SelectedEmployee");
-                Bind(employee, Visual.IsVisibleProperty, "IsEmployeeSale");
-                yield return employee;
                 break;
             case CashierSalesViewModel:
                 var salesRange = new SearchableSelect { PlaceholderText = "Sales range", Width = 150 };
@@ -331,15 +232,6 @@ public sealed class PageTopBar : UserControl
                 yield return Button("Export Excel", "ExportExcelCommand", ActionButtonVariant.Secondary);
                 yield return Button("Refresh", "RefreshCommand", ActionButtonVariant.Primary);
                 break;
-            case EmployeesViewModel:
-                yield return Search("Search employees...", "SearchText", 280);
-                yield return Button("Refresh", "LoadCommand", ActionButtonVariant.Secondary);
-                yield return Button("Add employee", "CreateEmployeeCommand", ActionButtonVariant.Primary);
-                break;
-            case EmployeeBalancesViewModel:
-                yield return Search("Search employee balances...", "SearchText", 300);
-                yield return Button("Refresh", "LoadCommand", ActionButtonVariant.Primary);
-                break;
             case FuelPricesViewModel:
                 yield return Search("Search XCS, Premium, Diesel...", "SearchText", 260);
                 var includeInactiveFuels = new CheckBox
@@ -405,38 +297,14 @@ public sealed class PageTopBar : UserControl
         var salesDates = new DateRangePicker { PlaceholderText = "Report date range" };
         Bind(salesDates, DateRangePicker.StartDateProperty, "FromDate");
         Bind(salesDates, DateRangePicker.EndDateProperty, "ToDate");
-        var cashierDates = new DateRangePicker { PlaceholderText = "Report date range" };
-        Bind(cashierDates, DateRangePicker.StartDateProperty, "FromDate");
-        Bind(cashierDates, DateRangePicker.EndDateProperty, "ToDate");
         var type = new SelectDropdown();
         Bind(type, SelectDropdown.ItemsSourceProperty, "CustomerTypeOptions");
         Bind(type, SelectDropdown.SelectedItemProperty, "SelectedCustomerType");
         Bind(type, Visual.IsVisibleProperty, "IsSalesReportTab");
-        var employee = new SearchableSelect { PlaceholderText = "All employees" };
-        Bind(employee, SearchableSelect.ItemsSourceProperty, "Employees");
-        employee.Bind(SearchableSelect.SelectedItemProperty, new Binding("SelectedEmployee") { Mode = BindingMode.TwoWay });
-        Bind(employee, Visual.IsVisibleProperty, "IsEmployeePurchasesTab");
-        var cashier = new SearchableSelect { PlaceholderText = "All cashiers" };
-        Bind(cashier, SearchableSelect.ItemsSourceProperty, "Cashiers");
-        cashier.Bind(SearchableSelect.SelectedItemProperty, new Binding("SelectedCashier") { Mode = BindingMode.TwoWay });
-        cashier.SearchTextSelector = item => item is UserResponse user ? user.DisplayName : item?.ToString() ?? "";
-        cashier.ItemTemplate = new FuncDataTemplate<UserResponse>((_, _) => BoundText(nameof(UserResponse.DisplayName)), true);
-        Bind(cashier, Visual.IsVisibleProperty, "ShowsCashierFilter");
         var salesDateField = Field("DATE RANGE", salesDates);
         Grid.SetColumnSpan(salesDateField, 2);
-        Bind(salesDateField, Visual.IsVisibleProperty, "ShowsStandardDateFilter");
-        var cashierDateField = Field("DATE RANGE", cashierDates);
-        Grid.SetColumnSpan(cashierDateField, 2);
-        Bind(cashierDateField, Visual.IsVisibleProperty, "ShowsCashierFilter");
         var typeField = Field("SALES TYPE", type); Grid.SetColumnSpan(typeField, 2); Grid.SetRow(typeField, 1);
-        var employeeField = Field("EMPLOYEE", employee); Grid.SetColumnSpan(employeeField, 2); Grid.SetRow(employeeField, 1);
-        var cashierField = Field("CASHIER", cashier); Grid.SetColumnSpan(cashierField, 2); Grid.SetRow(cashierField, 1);
         Bind(typeField, Visual.IsVisibleProperty, "IsSalesReportTab");
-        Bind(employeeField, Visual.IsVisibleProperty, "IsEmployeePurchasesTab");
-        Bind(cashierField, Visual.IsVisibleProperty, "ShowsCashierFilter");
-        // Employee and cashier filters occupy the full second row, matching the date-range layout.
-        employeeField.MinWidth = 0;
-        cashierField.MinWidth = 0;
         var actions = Buttons(Button("Apply filters", "RefreshCommand", ActionButtonVariant.Primary), Button("Clear filters", "ClearReportFiltersCommand", ActionButtonVariant.Secondary));
         actions.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumnSpan(actions, 2); Grid.SetRow(actions, 2);
         return FilterPanel(new Grid
@@ -445,7 +313,7 @@ public sealed class PageTopBar : UserControl
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
             ColumnSpacing = 12,
             RowSpacing = 12,
-            Children = { salesDateField, cashierDateField, typeField, employeeField, cashierField, actions }
+            Children = { salesDateField, typeField, actions }
         });
     }
 
