@@ -1,6 +1,10 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using AvaloniaApp.Views.Controls;
+using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views.UI;
 
@@ -51,6 +55,29 @@ public sealed class ActionButton : Button
 
     public ActionButtonVariant Variant { get; }
     public ActionButtonSize Size { get; }
+
+    internal static ActionButton IconOnly(string label, LucideIconKind kind,
+        ActionButtonVariant variant = ActionButtonVariant.Ghost)
+    {
+        var icon = new LucideIcon { Kind = kind, Size = 16, Opacity = 0.84, IsHitTestVisible = false };
+        var button = new ActionButton("", variant, ActionButtonSize.Sm)
+        {
+            Width = 36,
+            Padding = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = icon
+        };
+        button.Classes.Add("icon-action");
+        icon.Bind(LucideIcon.ForegroundProperty, new Binding(nameof(Foreground)) { Source = button });
+        button.SetIconLabel(label);
+        return button;
+    }
+
+    internal void SetIconLabel(string label)
+    {
+        ToolTip.SetTip(this, label);
+        AutomationProperties.SetName(this, label);
+    }
 
     public string Text
     {

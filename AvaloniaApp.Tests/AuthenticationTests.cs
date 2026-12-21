@@ -142,7 +142,23 @@ public sealed class AuthenticationTests
     }
 
     [TestMethod]
-    [DataRow("Cashier", "Dashboard,Sales,CashierSales,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices")]
+    public void UserEditorPreservesLegacyRoleUntilAReplacementIsSelected()
+    {
+        var editor = new UserEditor();
+        editor.Load(new UserResponse(Guid.NewGuid(), "staff", "Staff", true, false, ["Inventory"]));
+
+        Assert.IsNull(editor.Role);
+        CollectionAssert.AreEqual(new[] { "Inventory" }, editor.RolesToSave.ToArray());
+
+        editor.Role = ApiUserRole.Admin;
+        CollectionAssert.AreEqual(new[] { "Admin" }, editor.RolesToSave.ToArray());
+
+        editor.Clear();
+        CollectionAssert.AreEqual(new[] { "Cashier" }, editor.RolesToSave.ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("Cashier", "Dashboard,Sales,CashierSales,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices,Categories")]
     [DataRow("Inventory", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,StatementOfAccount,Reports,Categories")]
     [DataRow("Admin", "Dashboard,InventoryProducts,InventoryProducts,InventoryAddProduct,InventoryReceiveStock,InventoryBatchReceive,InventoryDeliveryHistory,InventoryImport,InventorySuppliers,InventoryMovements,CustomerAccounts,CustomerAccountCharges,StatementOfAccount,CustomerPayment,OilServices,Reports,Categories,FuelPrices,Users")]
     public async Task DashboardNavigationMatchesRole(string role, string expectedTags)

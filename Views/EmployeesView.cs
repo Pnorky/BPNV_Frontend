@@ -11,6 +11,8 @@ using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.Dialogs;
 using AvaloniaApp.Views.UI;
 
+using Lucide.Avalonia;
+
 namespace AvaloniaApp.Views;
 
 public sealed class EmployeesView : UserControl
@@ -46,6 +48,7 @@ public sealed class EmployeesView : UserControl
         for (var index = 0; index < labels.Length; index++)
         {
             var label = Muted(labels[index]); label.FontSize = 10; label.FontWeight = FontWeight.SemiBold; label.LetterSpacing = 0.6;
+            if (index == labels.Length - 1) label.HorizontalAlignment = HorizontalAlignment.Center;
             grid.Children.Add(At(label, column: index));
         }
         var header = new Border { Padding = new Thickness(16, 10), Child = grid };
@@ -55,7 +58,7 @@ public sealed class EmployeesView : UserControl
 
     private static Control EmployeeRow()
     {
-        var edit = new ActionButton("Edit", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var edit = ActionButton.IconOnly("Edit employee", LucideIconKind.Pencil);
         edit.Click += async (_, _) =>
         {
             if (edit.DataContext is not EmployeeResponse employee || GetViewModel(edit) is not { } vm || TopLevel.GetTopLevel(edit) is not Window owner) return;
@@ -63,7 +66,7 @@ public sealed class EmployeesView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await vm.UpdateEmployeeAsync(employee, dialog.NameValue);
         };
-        var deactivate = new ActionButton("Deactivate", ActionButtonVariant.Danger, ActionButtonSize.Sm);
+        var deactivate = ActionButton.IconOnly("Deactivate employee", LucideIconKind.Ban, ActionButtonVariant.Danger);
         deactivate.Click += async (_, _) =>
         {
             if (deactivate.DataContext is not EmployeeResponse employee || GetViewModel(deactivate) is not { } vm || TopLevel.GetTopLevel(deactivate) is not Window owner) return;
@@ -72,9 +75,9 @@ public sealed class EmployeesView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await vm.DeactivateEmployeeAsync(employee);
         };
-        var restore = new ActionButton("Restore", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var restore = ActionButton.IconOnly("Restore employee", LucideIconKind.RotateCcw);
         restore.Click += async (_, _) => { if (restore.DataContext is EmployeeResponse employee && GetViewModel(restore) is { } vm) await vm.ReactivateEmployeeAsync(employee); };
-        var pin = new ActionButton("Set PIN", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var pin = ActionButton.IconOnly("Set purchase PIN", LucideIconKind.KeyRound);
         pin.Click += async (_, _) =>
         {
             if (pin.DataContext is not EmployeeResponse employee || GetViewModel(pin) is not { } vm || TopLevel.GetTopLevel(pin) is not Window owner) return;
@@ -86,6 +89,7 @@ public sealed class EmployeesView : UserControl
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Children = { edit, pin, deactivate, restore }
         };
@@ -94,7 +98,7 @@ public sealed class EmployeesView : UserControl
             if (actions.DataContext is not EmployeeResponse employee) return;
             edit.IsVisible = employee.IsActive;
             pin.IsVisible = employee.IsActive;
-            pin.Content = employee.HasPurchasePin ? "Reset PIN" : "Set PIN";
+            pin.SetIconLabel(employee.HasPurchasePin ? "Reset purchase PIN" : "Set purchase PIN");
             deactivate.IsVisible = employee.IsActive;
             restore.IsVisible = !employee.IsActive;
         }
@@ -110,7 +114,7 @@ public sealed class EmployeesView : UserControl
         return border;
     }
 
-    private static ColumnDefinitions Columns() => new("0.8*,1.5*,120,280");
+    private static ColumnDefinitions Columns() => new("0.8*,1.5*,120,124");
     private static EmployeesViewModel? GetViewModel(Control control) => control.GetVisualAncestors().OfType<EmployeesView>().FirstOrDefault()?.DataContext as EmployeesViewModel;
     private static StatusBadge StatusCell()
     {

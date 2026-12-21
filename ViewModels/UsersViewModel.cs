@@ -7,17 +7,18 @@ namespace AvaloniaApp.ViewModels;
 public enum ApiUserRole
 {
     Admin,
-    Cashier,
-    Inventory
+    Cashier
 }
 
 public partial class UserEditor : ObservableObject
 {
+    private IReadOnlyList<string> _existingRoles = [];
+
     [ObservableProperty] private Guid _id;
     [ObservableProperty] private string _username = "";
     [ObservableProperty] private string _displayName = "";
     [ObservableProperty] private string _password = "";
-    [ObservableProperty] private ApiUserRole _role = ApiUserRole.Cashier;
+    [ObservableProperty] private ApiUserRole? _role = ApiUserRole.Cashier;
     [ObservableProperty] private bool _isActive = true;
 
     public bool IsEditing => Id != Guid.Empty;
@@ -26,6 +27,7 @@ public partial class UserEditor : ObservableObject
         ? "Update account details, access, or assign a new password."
         : "Set up credentials and store access for a staff member.";
     public string ActionText => IsEditing ? "Save changes" : "Create user";
+    public IReadOnlyList<string> RolesToSave => Role is { } role ? [role.ToString()] : _existingRoles;
 
     partial void OnIdChanged(Guid value)
     {
@@ -41,9 +43,11 @@ public partial class UserEditor : ObservableObject
         Username = user.Username;
         DisplayName = user.DisplayName;
         IsActive = user.IsActive;
+        _existingRoles = user.Roles;
         Role = Enum.TryParse<ApiUserRole>(user.Roles.FirstOrDefault(), true, out var role)
             ? role
             : ApiUserRole.Cashier;
+        if (user.Roles.Contains("Inventory", StringComparer.OrdinalIgnoreCase)) Role = null;
         Password = "";
     }
 
@@ -53,6 +57,7 @@ public partial class UserEditor : ObservableObject
         Username = "";
         DisplayName = "";
         Password = "";
+        _existingRoles = [];
         Role = ApiUserRole.Cashier;
         IsActive = true;
     }
@@ -156,7 +161,7 @@ public partial class UsersViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var roles = new[] { Editor.Role.ToString() };
+            var roles = Editor.RolesToSave;
             var action = Editor.IsEditing ? "updated" : "created";
             var displayName = Editor.DisplayName.Trim();
             if (Editor.IsEditing)

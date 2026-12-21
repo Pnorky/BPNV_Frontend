@@ -147,7 +147,8 @@ public sealed class UsersView : UserControl
         role.CellTemplate = new FuncDataTemplate<UserResponse>((_, _) => RoleBadge(), true);
         var statusColumn = PagedTableColumn.Create<UserResponse, string>("STATUS", user => user.Status, new GridLength(0.65, GridUnitType.Star));
         statusColumn.CellTemplate = new FuncDataTemplate<UserResponse>((_, _) => StatusCell(), true);
-        var actions = PagedTableColumn.Create<UserResponse, string>("ACTIONS", _ => "", new GridLength(1.05, GridUnitType.Star), false);
+        var actions = PagedTableColumn.Create<UserResponse, string>("ACTIONS", _ => "", new GridLength(108), false);
+        actions.HorizontalAlignment = HorizontalAlignment.Center;
         actions.CellTemplate = new FuncDataTemplate<UserResponse>((_, _) => RowActions(), true);
         table.Columns.Add(identity);
         table.Columns.Add(PagedTableColumn.Create<UserResponse, string>("USERNAME", user => user.Username, new GridLength(1, GridUnitType.Star)));
@@ -176,7 +177,8 @@ public sealed class UsersView : UserControl
         var description = Bound("", "Editor.Description", resource: "MutedForeground");
         description.TextWrapping = TextWrapping.Wrap;
 
-        var role = new SelectDropdown { ItemsSource = Enum.GetValues<ApiUserRole>() };
+        var role = new SelectDropdown { PlaceholderText = "Keep existing role (legacy)" };
+        role.Bind(SelectDropdown.ItemsSourceProperty, new Binding(nameof(UsersViewModel.Roles)));
         role.Bind(SelectDropdown.SelectedItemProperty, new Binding("Editor.Role"));
         var active = new CheckBox { Content = "Account is active" };
         active.Bind(ToggleButton.IsCheckedProperty, new Binding("Editor.IsActive"));
@@ -255,13 +257,13 @@ public sealed class UsersView : UserControl
 
     private static Control RowActions()
     {
-        var edit = new ActionButton("Edit", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var edit = ActionButton.IconOnly("Edit user", LucideIconKind.Pencil);
         edit.Click += (_, _) =>
         {
             if (edit.DataContext is UserResponse user && GetViewModel(edit) is { } viewModel)
                 viewModel.EditUserCommand.Execute(user);
         };
-        var deactivate = new ActionButton("Deactivate", ActionButtonVariant.Danger, ActionButtonSize.Sm);
+        var deactivate = ActionButton.IconOnly("Deactivate user", LucideIconKind.Ban, ActionButtonVariant.Danger);
         deactivate.Click += async (_, _) =>
         {
             if (deactivate.DataContext is not UserResponse user || GetViewModel(deactivate) is not { } viewModel ||
@@ -271,7 +273,7 @@ public sealed class UsersView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await viewModel.DeactivateAsync(user);
         };
-        var restore = new ActionButton("Restore", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var restore = ActionButton.IconOnly("Restore user", LucideIconKind.RotateCcw);
         restore.Click += async (_, _) =>
         {
             if (restore.DataContext is UserResponse user && GetViewModel(restore) is { } viewModel)

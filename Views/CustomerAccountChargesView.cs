@@ -344,7 +344,11 @@ public sealed class CustomerAccountChargesView : UserControl
 
     private static Control ChargeLineRow()
     {
-        var remove = Button("Remove", "DataContext.RemoveLineCommand", ancestor: typeof(CustomerAccountChargesView));
+        var remove = new ActionButton("Remove", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
+        remove.Bind(Avalonia.Controls.Button.CommandProperty, new Binding("DataContext.RemoveLineCommand")
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(CustomerAccountChargesView) }
+        });
         remove.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         var quantity = Number("Quantity", "0.00", 0.01m, 999999999999999.99m, 0.01m);
         Bind(quantity, NumberField.FormatStringProperty, "QuantityFormat");
@@ -380,7 +384,7 @@ public sealed class CustomerAccountChargesView : UserControl
 
     private static Grid ChargeLineGrid(params Control[] cells)
     {
-        var columns = new ColumnDefinitions("3*,1*,0.8*,1.2*,1*,96");
+        var columns = new ColumnDefinitions("3*,1*,0.8*,1.2*,1*,88");
         columns[1].MaxWidth = 128;
         columns[2].MaxWidth = 104;
         columns[3].MaxWidth = 150;
@@ -404,11 +408,10 @@ public sealed class CustomerAccountChargesView : UserControl
         var value = new NumberField { Minimum = minimum, Maximum = maximum, FormatString = format, Increment = increment };
         Bind(value, NumberField.ValueProperty, path); return value;
     }
-    private static ActionButton Button(string text, string command, bool primary = false, Type? ancestor = null)
+    private static ActionButton Button(string text, string command, bool primary = false)
     {
         var value = new ActionButton(text, primary ? ActionButtonVariant.Primary : ActionButtonVariant.Secondary);
-        value.Bind(Avalonia.Controls.Button.CommandProperty, ancestor is null ? new Binding(command) : new Binding(command)
-        { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = ancestor } });
+        value.Bind(Avalonia.Controls.Button.CommandProperty, new Binding(command));
         return value;
     }
     private static StackPanel Field(string label, Control control) => new() { Spacing = 4, Children = { Muted(label), control } };

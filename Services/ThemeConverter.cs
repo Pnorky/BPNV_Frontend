@@ -159,7 +159,7 @@ public static partial class ThemeConverter
         EnsureBrush(dictionary, variables, "ErrorBorder", "error-border", destructive);
 
         EnsureBrush(dictionary, variables, "SuccessGreen", "success", Color.Parse("#22C55E"));
-        EnsureBrush(dictionary, variables, "SuccessForeground", "success-foreground", Colors.White);
+        EnsureBrush(dictionary, variables, "SuccessForeground", "success-foreground", Color.Parse("#052E16"));
         EnsureBrush(dictionary, variables, "WarningYellow", "warning", Color.Parse("#EAB308"));
         EnsureBrush(dictionary, variables, "WarningForeground", "warning-foreground", Colors.Black);
         EnsureBrush(dictionary, variables, "Pending", "pending", BrushColor(dictionary, "WarningYellow", Color.Parse("#EAB308")));

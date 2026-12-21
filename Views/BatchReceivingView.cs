@@ -406,8 +406,11 @@ public sealed class BatchReceivingView : UserControl
         total.FontSize = 22;
         total.FontWeight = FontWeight.SemiBold;
 
-        var productAction = new ActionButton("Add product", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
-        productAction.Bind(Avalonia.Controls.Button.ContentProperty, new Binding(nameof(BatchReceivingRowViewModel.ProductActionLabel)));
+        var productAction = new ActionButton("", ActionButtonVariant.Ghost, ActionButtonSize.Sm)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        productAction.Bind(ContentControl.ContentProperty, new Binding(nameof(BatchReceivingRowViewModel.ProductActionLabel)));
         productAction.Bind(Visual.IsVisibleProperty, new Binding(nameof(BatchReceivingRowViewModel.CanManageProduct)));
         productAction.Bind(Avalonia.Controls.Button.CommandProperty, new Binding("DataContext.AddUnknownProductCommand")
         {

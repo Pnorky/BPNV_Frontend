@@ -20,6 +20,8 @@ public sealed class EmployeeEditDialog : Window
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = false;
+        this.BindResource(BackgroundProperty, "Card");
+        this.BindResource(ForegroundProperty, "Foreground");
         _name = new FormInput("Employee name", "Required") { Text = employee.Name };
         _validation = new TextBlock { IsVisible = false, FontSize = 12 };
         _validation.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Destructive"));

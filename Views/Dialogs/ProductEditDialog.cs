@@ -180,7 +180,7 @@ public sealed class ProductEditDialog : Window
         var active = new SelectionCheckbox("Active");
         active.Bind(ToggleButton.IsCheckedProperty,
             new Binding(nameof(ProductEditPackageDraft.IsActive)) { Mode = BindingMode.TwoWay });
-        var remove = new ActionButton("Remove", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var remove = new ActionButton("Remove", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
         remove.Bind(Button.CommandProperty, new Binding("DataContext.RemovePackageCommand")
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ProductEditDialog) }

@@ -185,7 +185,7 @@ public sealed class BatchNewProductDialog : Window
 
     private static Control PackageRow()
     {
-        var remove = new ActionButton("Remove", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var remove = new ActionButton("Remove", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
         remove.Bind(Button.CommandProperty, new Binding("DataContext.RemovePackageCommand")
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(BatchNewProductDialog) }

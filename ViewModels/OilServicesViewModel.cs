@@ -13,18 +13,19 @@ public partial class OilServicesViewModel : ObservableObject
     private readonly INotificationService _notifications;
     private (decimal CustomerSupplied, decimal StoreProduct, decimal Dialysis) _savedRates;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CustomerSuppliedPreview), nameof(HasUnsavedRates), nameof(ShowPricingPreview))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnsavedRates), nameof(CanSaveRates), nameof(ShowPricingPreview), nameof(CustomerSuppliedPreview))]
     private decimal _customerSuppliedLaborPrice;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StoreProductPreview), nameof(HasUnsavedRates), nameof(ShowPricingPreview))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnsavedRates), nameof(CanSaveRates), nameof(ShowPricingPreview), nameof(StoreProductPreview))]
     private decimal _storeProductLaborPrice;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DialysisPreview), nameof(HasUnsavedRates), nameof(ShowPricingPreview))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnsavedRates), nameof(CanSaveRates), nameof(ShowPricingPreview), nameof(DialysisPreview))]
     private decimal _transmissionDialysisPrice;
-    [ObservableProperty] private string _statusMessage = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRateMessage))] private string _statusMessage = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SavedRateStatus))] private string _lastUpdatedDisplay = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates), nameof(SavedRateStatus), nameof(ShowPricingPreview))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates), nameof(CanSaveRates), nameof(CanReloadRates), nameof(SavedRateStatus), nameof(ShowPricingPreview))]
     private bool _isLoadingRates;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates))] private bool _isSavingRates;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRates), nameof(SavedRateStatus), nameof(ShowPricingPreview))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(CanEditRates), nameof(CanSaveRates), nameof(CanReloadRates))]
+    private bool _isSavingRates;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditRates), nameof(CanSaveRates), nameof(CanReloadRates), nameof(SavedRateStatus), nameof(ShowPricingPreview))]
     private ulong? _expectedVersion;
 
     public bool IsBusy => IsLoadingRates || IsSavingRates;
@@ -32,6 +33,9 @@ public partial class OilServicesViewModel : ObservableObject
     public bool CanEditRates => CanManageServices && !IsBusy && ExpectedVersion.HasValue;
     public bool HasUnsavedRates => (CustomerSuppliedLaborPrice, StoreProductLaborPrice, TransmissionDialysisPrice) != _savedRates;
     public bool ShowPricingPreview => !IsLoadingRates && (ExpectedVersion.HasValue || HasUnsavedRates);
+    public bool CanSaveRates => CanEditRates && HasUnsavedRates;
+    public bool CanReloadRates => CanManageServices && !IsBusy && !ExpectedVersion.HasValue;
+    public bool HasRateMessage => StatusMessage.Length > 0;
     public string SavedRateStatus => IsLoadingRates ? "Loading rates…" : ExpectedVersion switch
     {
         0 => "No rates saved",
@@ -55,6 +59,15 @@ public partial class OilServicesViewModel : ObservableObject
         if (CanManageServices) _ = LoadAsync();
     }
 
+    partial void OnCustomerSuppliedLaborPriceChanged(decimal value) => ClearRateMessageOnEdit();
+    partial void OnStoreProductLaborPriceChanged(decimal value) => ClearRateMessageOnEdit();
+    partial void OnTransmissionDialysisPriceChanged(decimal value) => ClearRateMessageOnEdit();
+
+    private void ClearRateMessageOnEdit()
+    {
+        if (CanEditRates) StatusMessage = "";
+    }
+
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -71,8 +84,9 @@ public partial class OilServicesViewModel : ObservableObject
         {
             _savedRates = default;
             OnPropertyChanged(nameof(HasUnsavedRates));
+            OnPropertyChanged(nameof(CanSaveRates));
             ExpectedVersion = 0;
-            StatusMessage = "Enter the rates below, then select Save rates.";
+            StatusMessage = "Enter the rates, then select Save rates.";
         }
         catch (Exception exception) when (IsApiFailure(exception))
         {
@@ -85,7 +99,7 @@ public partial class OilServicesViewModel : ObservableObject
     {
         request = new(CustomerSuppliedLaborPrice, StoreProductLaborPrice, TransmissionDialysisPrice,
             ExpectedVersion.GetValueOrDefault());
-        if (!CanEditRates) return false;
+        if (!CanSaveRates) return false;
         if (IsRate(CustomerSuppliedLaborPrice) && CustomerSuppliedLaborPrice > 0 &&
             IsRate(TransmissionDialysisPrice) && TransmissionDialysisPrice > 0 &&
             IsRate(StoreProductLaborPrice) && StoreProductLaborPrice <= CustomerSuppliedLaborPrice)
@@ -98,7 +112,7 @@ public partial class OilServicesViewModel : ObservableObject
 
     public async Task SaveAsync(SaveOilServiceSettingsRequest request)
     {
-        if (!CanEditRates || ExpectedVersion != request.ExpectedVersion) return;
+        if (!CanSaveRates || ExpectedVersion != request.ExpectedVersion) return;
         IsSavingRates = true;
         StatusMessage = "Saving rates…";
         try
@@ -127,6 +141,14 @@ public partial class OilServicesViewModel : ObservableObject
         ExpectedVersion = settings.Version;
     }
 
+    [RelayCommand]
+    private void DiscardRates()
+    {
+        if (!CanSaveRates) return;
+        ApplyRates(_savedRates.CustomerSupplied, _savedRates.StoreProduct, _savedRates.Dialysis);
+        StatusMessage = "";
+    }
+
     private void ApplyRates(decimal customerSupplied, decimal storeProduct, decimal dialysis)
     {
         _savedRates = (customerSupplied, storeProduct, dialysis);
@@ -134,6 +156,7 @@ public partial class OilServicesViewModel : ObservableObject
         StoreProductLaborPrice = storeProduct;
         TransmissionDialysisPrice = dialysis;
         OnPropertyChanged(nameof(HasUnsavedRates));
+        OnPropertyChanged(nameof(CanSaveRates));
         OnPropertyChanged(nameof(ShowPricingPreview));
     }
 

@@ -33,7 +33,8 @@ public sealed class CategoriesView : UserControl
         table.Columns.Add(PagedTableColumn.Create<ManagedCategoryResponse, int>("DISPLAY ORDER", item => item.SortOrder, new GridLength(.7, GridUnitType.Star)));
         var status = PagedTableColumn.Create<ManagedCategoryResponse, string>("STATUS", item => item.Status, new GridLength(.7, GridUnitType.Star));
         status.CellTemplate = new FuncDataTemplate<ManagedCategoryResponse>((_, _) => Status(), true); table.Columns.Add(status);
-        var actions = PagedTableColumn.Create<ManagedCategoryResponse, string>("ACTIONS", _ => "", new GridLength(1.3, GridUnitType.Star), false);
+        var actions = PagedTableColumn.Create<ManagedCategoryResponse, string>("ACTIONS", _ => "", new GridLength(120), false);
+        actions.HorizontalAlignment = HorizontalAlignment.Center;
         actions.CellTemplate = new FuncDataTemplate<ManagedCategoryResponse>((_, _) => Actions(), true); table.Columns.Add(actions);
 
         var name = new TextBox { Classes = { "form-input" }, MinHeight = 42, PlaceholderText = "Category name" };
@@ -70,7 +71,7 @@ public sealed class CategoriesView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await viewModel.DeactivateCommand.ExecuteAsync(category);
         };
-        var reactivate = new ActionButton("Reactivate", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var reactivate = new ActionButton("Reactivate", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
         reactivate.Click += async (_, _) =>
         {
             if (reactivate.DataContext is ManagedCategoryResponse category && GetViewModel(reactivate) is { } viewModel)

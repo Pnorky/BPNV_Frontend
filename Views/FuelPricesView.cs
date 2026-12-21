@@ -38,7 +38,8 @@ public sealed class FuelPricesView : UserControl
         var status = PagedTableColumn.Create<FuelProductResponse, string>("STATUS", item => item.Status, new GridLength(.65, GridUnitType.Star));
         status.CellTemplate = new FuncDataTemplate<FuelProductResponse>((_, _) => Status(nameof(FuelProductResponse.Status)), true);
         table.Columns.Add(status);
-        var actions = PagedTableColumn.Create<FuelProductResponse, string>("ACTIONS", _ => "", new GridLength(1, GridUnitType.Star), false);
+        var actions = PagedTableColumn.Create<FuelProductResponse, string>("ACTIONS", _ => "", new GridLength(120), false);
+        actions.HorizontalAlignment = HorizontalAlignment.Center;
         actions.CellTemplate = new FuncDataTemplate<FuelProductResponse>((_, _) => FuelActions(), true);
         table.Columns.Add(actions);
 
@@ -207,7 +208,7 @@ public sealed class FuelPricesView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await viewModel.DeactivateFuelCommand.ExecuteAsync(fuel);
         };
-        var reactivate = new ActionButton("Reactivate", ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var reactivate = new ActionButton("Reactivate", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
         reactivate.Click += async (_, _) =>
         {
             if (reactivate.DataContext is FuelProductResponse fuel && GetViewModel(reactivate) is { } viewModel)

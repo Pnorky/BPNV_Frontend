@@ -267,10 +267,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable, IInputV
         "Dashboard" => _session.IsAuthenticated,
         "Sales" or "CashierSales" => _session.HasRole("Cashier"),
         "InventoryProducts" or "InventoryAddProduct" or "InventoryReceiveStock" or
-        "InventoryBatchReceive" or "InventoryDeliveryHistory" or "InventoryImport" or "InventorySuppliers" or "InventoryMovements" =>
+        "InventoryBatchReceive" or "InventoryDeliveryHistory" or "InventoryImport" or "InventorySuppliers" or "InventoryMovements" or "Categories" =>
             _session.HasRole("Admin") || _session.HasRole("Inventory") || _session.HasRole("Cashier"),
         "Reports" => IsAdmin || _session.HasRole("Inventory"),
-        "Categories" => IsAdmin || _session.HasRole("Inventory"),
         "CustomerAccounts" or "StatementOfAccount" => _session.HasRole("Admin") || _session.HasRole("Inventory") || _session.HasRole("Cashier"),
         "CustomerAccountCharges" or "OilServices" => IsAdmin || _session.HasRole("Cashier"),
         "FuelPrices" => _session.HasRole("Admin"),

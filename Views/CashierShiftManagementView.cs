@@ -13,6 +13,8 @@ using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.Dialogs;
 using AvaloniaApp.Views.UI;
 
+using Lucide.Avalonia;
+
 namespace AvaloniaApp.Views;
 
 public sealed class CashierShiftManagementView : UserControl
@@ -74,9 +76,9 @@ public sealed class CashierShiftManagementView : UserControl
 
     private static Control DefinitionRow(ShiftDefinitionResponse definition)
     {
-        var edit = SmallButton("Edit", ActionButtonVariant.Secondary);
+        var edit = ActionButton.IconOnly("Edit shift definition", LucideIconKind.Pencil);
         edit.Click += (_, _) => FindViewModel(edit)?.Definitions.EditDefinitionCommand.Execute(definition);
-        var deactivate = SmallButton("Deactivate", ActionButtonVariant.Danger);
+        var deactivate = ActionButton.IconOnly("Deactivate shift definition", LucideIconKind.Ban, ActionButtonVariant.Danger);
         deactivate.Click += async (_, _) =>
         {
             if (FindViewModel(deactivate) is not { } viewModel || TopLevel.GetTopLevel(deactivate) is not Window owner) return;
@@ -85,7 +87,7 @@ public sealed class CashierShiftManagementView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await viewModel.Definitions.DeactivateAsync(definition);
         };
-        var reactivate = SmallButton("Reactivate", ActionButtonVariant.Secondary);
+        var reactivate = ActionButton.IconOnly("Reactivate shift definition", LucideIconKind.RotateCcw);
         reactivate.Click += async (_, _) =>
         {
             if (FindViewModel(reactivate) is { } viewModel) await viewModel.Definitions.ReactivateAsync(definition);
@@ -169,9 +171,9 @@ public sealed class CashierShiftManagementView : UserControl
 
     private static Control ScheduleRow(CashierShiftScheduleResponse schedule)
     {
-        var edit = SmallButton("Edit", ActionButtonVariant.Secondary);
+        var edit = ActionButton.IconOnly("Edit schedule", LucideIconKind.Pencil);
         edit.Click += (_, _) => FindViewModel(edit)?.Schedules.EditScheduleCommand.Execute(schedule);
-        var deactivate = SmallButton("Deactivate", ActionButtonVariant.Danger);
+        var deactivate = ActionButton.IconOnly("Deactivate schedule", LucideIconKind.Ban, ActionButtonVariant.Danger);
         deactivate.Click += async (_, _) =>
         {
             if (FindViewModel(deactivate) is not { } viewModel || TopLevel.GetTopLevel(deactivate) is not Window owner) return;
@@ -180,7 +182,7 @@ public sealed class CashierShiftManagementView : UserControl
             await dialog.ShowDialog(owner);
             if (dialog.Confirmed) await viewModel.Schedules.DeactivateAsync(schedule);
         };
-        var reactivate = SmallButton("Reactivate", ActionButtonVariant.Secondary);
+        var reactivate = ActionButton.IconOnly("Reactivate schedule", LucideIconKind.RotateCcw);
         reactivate.Click += async (_, _) =>
         {
             if (FindViewModel(reactivate) is { } viewModel) await viewModel.Schedules.ReactivateAsync(schedule);
@@ -310,15 +312,18 @@ public sealed class CashierShiftManagementView : UserControl
 
     private static Control DailyShiftRow(ResolvedDailyShiftRow row, CashierShiftManagementView view)
     {
-        var edit = SmallButton(row.HasOverride ? "Edit" : "Replace", ActionButtonVariant.Secondary);
+        var edit = row.HasOverride
+            ? ActionButton.IconOnly("Edit shift replacement", LucideIconKind.Pencil)
+            : ActionButton.IconOnly("Replace shift for this date", LucideIconKind.CalendarDays);
         edit.IsEnabled = row.CanReplace;
         edit.Click += (_, _) =>
         {
             if (view.DataContext is CashierShiftManagementViewModel viewModel)
                 viewModel.Replacements.SelectReplacement(row);
         };
-        ToolTip.SetTip(edit, row.CanReplace ? "Create or edit this date-specific replacement" : row.IsOccupied ? "Administratively clock out the occupied session first" : row.IsWithinScheduledWindow ? "This shift is already ongoing" : "A normally completed session cannot be replaced");
-        var delete = SmallButton("Delete", ActionButtonVariant.Danger);
+        if (!row.CanReplace)
+            ToolTip.SetTip(edit, row.IsOccupied ? "Administratively clock out the occupied session first" : row.IsWithinScheduledWindow ? "This shift is already ongoing" : "A normally completed session cannot be replaced");
+        var delete = ActionButton.IconOnly("Delete shift replacement", LucideIconKind.Trash2, ActionButtonVariant.Danger);
         delete.IsVisible = row.HasOverride;
         delete.IsEnabled = row.CanReplace;
         delete.Click += async (_, _) =>
@@ -498,7 +503,6 @@ public sealed class CashierShiftManagementView : UserControl
         return button;
     }
 
-    private static ActionButton SmallButton(string text, ActionButtonVariant variant) => new(text, variant, ActionButtonSize.Sm);
 
     private static TextBlock Heading(string text, string style)
     {

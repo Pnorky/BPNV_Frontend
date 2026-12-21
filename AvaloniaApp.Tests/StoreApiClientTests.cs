@@ -61,6 +61,8 @@ public sealed class StoreApiClientTests
 
         Assert.AreEqual("No rates saved", viewModel.SavedRateStatus);
         Assert.IsFalse(viewModel.HasUnsavedRates);
+        Assert.IsFalse(viewModel.CanSaveRates);
+        Assert.IsFalse(viewModel.TryPrepareSave(out _));
         Assert.AreEqual("—", viewModel.CustomerSuppliedPreview);
         Assert.AreEqual($"₱{0m:N2}", viewModel.StoreProductPreview);
         viewModel.CustomerSuppliedLaborPrice = 500;
@@ -68,17 +70,32 @@ public sealed class StoreApiClientTests
         viewModel.TransmissionDialysisPrice = 1500;
         Assert.IsTrue(viewModel.HasUnsavedRates);
         Assert.IsFalse(viewModel.TryPrepareSave(out _));
+        Assert.IsTrue(viewModel.HasRateMessage);
         viewModel.StoreProductLaborPrice = 250;
+        Assert.IsFalse(viewModel.HasRateMessage);
         Assert.IsTrue(viewModel.TryPrepareSave(out var initial));
         await viewModel.SaveAsync(initial);
         Assert.AreEqual(0UL, writes.Single().ExpectedVersion);
         Assert.IsFalse(viewModel.HasUnsavedRates);
+        Assert.IsFalse(viewModel.CanSaveRates);
         StringAssert.StartsWith(viewModel.SavedRateStatus, "Last updated ");
+        Assert.AreEqual("Rates saved.", viewModel.StatusMessage);
+        viewModel.CustomerSuppliedLaborPrice = 600;
+        Assert.IsFalse(viewModel.HasRateMessage);
+        viewModel.StoreProductLaborPrice = 300;
         viewModel.TransmissionDialysisPrice = -1;
         Assert.AreEqual("—", viewModel.DialysisPreview);
-        viewModel.TransmissionDialysisPrice = 1500;
+        Assert.IsFalse(viewModel.TryPrepareSave(out _));
+        viewModel.DiscardRatesCommand.Execute(null);
+        Assert.AreEqual(500m, viewModel.CustomerSuppliedLaborPrice);
+        Assert.AreEqual(250m, viewModel.StoreProductLaborPrice);
+        Assert.AreEqual(1500m, viewModel.TransmissionDialysisPrice);
+        Assert.AreEqual("", viewModel.StatusMessage);
+        Assert.AreEqual(1, writes.Count);
         Assert.IsFalse(viewModel.HasUnsavedRates);
+        Assert.IsFalse(viewModel.CanSaveRates);
         viewModel.TransmissionDialysisPrice = 1600;
+        Assert.IsTrue(viewModel.CanSaveRates);
         Assert.AreEqual($"₱{1600m:N2}", viewModel.DialysisPreview);
         Assert.IsTrue(viewModel.TryPrepareSave(out var edit));
         await viewModel.SaveAsync(edit);
@@ -86,6 +103,8 @@ public sealed class StoreApiClientTests
         Assert.AreEqual(1600m, viewModel.TransmissionDialysisPrice);
         Assert.IsFalse(viewModel.CanEditRates);
         Assert.IsTrue(viewModel.HasUnsavedRates);
+        Assert.IsFalse(viewModel.CanSaveRates);
+        Assert.IsTrue(viewModel.CanReloadRates);
         Assert.IsTrue(viewModel.ShowPricingPreview);
         Assert.AreEqual("Saved rates unavailable", viewModel.SavedRateStatus);
 
@@ -93,6 +112,7 @@ public sealed class StoreApiClientTests
         Assert.AreEqual(1500m, viewModel.TransmissionDialysisPrice);
         Assert.IsTrue(viewModel.CanEditRates);
         Assert.IsFalse(viewModel.HasUnsavedRates);
+        Assert.IsFalse(viewModel.CanReloadRates);
     }
 
     [TestMethod]
@@ -121,6 +141,7 @@ public sealed class StoreApiClientTests
         loadResponse.SetResult(Json(rates));
         await reload;
 
+        viewModel.TransmissionDialysisPrice = 1600;
         Assert.IsTrue(viewModel.TryPrepareSave(out var request));
         var save = viewModel.SaveAsync(request);
         Assert.IsFalse(viewModel.IsLoadingRates);
@@ -234,7 +255,6 @@ public sealed class StoreApiClientTests
         Assert.IsFalse(model.ApplyDiscount);
         model.ApplyDiscount = true;
         model.DiscountType = ApiOilServiceDiscountType.Percentage;
-        model.DiscountScope = ApiOilServiceDiscountScope.ServiceOnly;
         model.DiscountValue = 10;
         model.DiscountReason = "Entered by cashier";
         await model.PreviewCommand.ExecuteAsync(null);
@@ -242,7 +262,7 @@ public sealed class StoreApiClientTests
         Assert.IsNotNull(written);
         Assert.AreEqual(vehicle.Id, written.CustomerVehicleId);
         Assert.AreEqual(new CustomerServiceDiscount(ApiOilServiceDiscountType.Percentage,
-            ApiOilServiceDiscountScope.ServiceOnly, 10, "Entered by cashier"), written.Discount);
+            ApiOilServiceDiscountScope.ServiceAndProducts, 10, "Entered by cashier"), written.Discount);
         Assert.AreEqual(1350m, model.Quote?.Total);
         model.ServiceType = ApiOilServiceType.ChangeOil;
         Assert.IsFalse(model.HasQuote);

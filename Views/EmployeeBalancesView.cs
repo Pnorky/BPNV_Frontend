@@ -9,6 +9,8 @@ using AvaloniaApp.Services;
 using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.UI;
 
+using Lucide.Avalonia;
+
 namespace AvaloniaApp.Views;
 
 public sealed class EmployeeBalancesView : UserControl
@@ -18,7 +20,7 @@ public sealed class EmployeeBalancesView : UserControl
         var table = new PagedTable
         {
             ItemName = "employee balance", ItemNamePlural = "employee balances", PageSize = 10,
-            MinTableWidth = 1850, MinHeight = 440, IsSelectable = false
+            MinTableWidth = 1520, MinHeight = 440, IsSelectable = false
         };
         table.Bind(PagedTable.ItemsSourceProperty, new Binding(nameof(EmployeeBalancesViewModel.Balances)));
         table.Bind(PagedTable.IsLoadingProperty, new Binding(nameof(EmployeeBalancesViewModel.IsBusy)));
@@ -36,7 +38,7 @@ public sealed class EmployeeBalancesView : UserControl
         var status = PagedTableColumn.Create<EmployeeBalanceResponse, string>("ACCOUNT STATUS", item => item.Status, new GridLength(135));
         status.CellTemplate = new FuncDataTemplate<EmployeeBalanceResponse>((_, _) => StatusCell(), true);
         table.Columns.Add(status);
-        var actions = PagedTableColumn.Create<EmployeeBalanceResponse, string>("AVAILABLE ACTIONS", _ => "", new GridLength(420), false);
+        var actions = PagedTableColumn.Create<EmployeeBalanceResponse, string>("ACTIONS", _ => "", new GridLength(140), false);
         actions.HorizontalAlignment = HorizontalAlignment.Center;
         actions.CellTemplate = new FuncDataTemplate<EmployeeBalanceResponse>((_, _) => ActionsCell(), true);
         table.Columns.Add(actions);
@@ -90,9 +92,11 @@ public sealed class EmployeeBalancesView : UserControl
 
     private static Control ActionsCell()
     {
-        var purchases = Action("View purchases", "DataContext.ViewPurchasesCommand");
-        var history = Action("Payment history", "DataContext.ShowPaymentHistoryCommand");
-        var payment = new ActionButton("Pay balance", ActionButtonVariant.Primary, ActionButtonSize.Sm);
+        var purchases = ActionButton.IconOnly("View purchases", LucideIconKind.ShoppingBag);
+        BindCommand(purchases, "DataContext.ViewPurchasesCommand");
+        var history = ActionButton.IconOnly("View payment history", LucideIconKind.History);
+        BindCommand(history, "DataContext.ShowPaymentHistoryCommand");
+        var payment = ActionButton.IconOnly("Pay balance", LucideIconKind.CircleDollarSign);
         BindCommand(payment, "DataContext.RecordPaymentCommand");
         payment.Bind(IsEnabledProperty, new Binding(nameof(EmployeeBalanceResponse.CanRecordPayment)));
         payment.Bind(IsVisibleProperty, new Binding("DataContext.CanRecordPayments")
@@ -102,7 +106,6 @@ public sealed class EmployeeBalancesView : UserControl
         return new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Spacing = 6, Children = { purchases, history, payment } };
     }
 
-    private static Button Action(string text, string command) { var button = new ActionButton(text, ActionButtonVariant.Secondary, ActionButtonSize.Sm); BindCommand(button, command); return button; }
     private static void BindCommand(Button button, string path)
     {
         button.Bind(Button.CommandProperty, new Binding(path) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(EmployeeBalancesView) } });

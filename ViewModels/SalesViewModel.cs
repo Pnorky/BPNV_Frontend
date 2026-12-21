@@ -56,7 +56,16 @@ public partial class SalesViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<ApiCartLine> Cart { get; } = [];
     public TransactionDiscountViewModel Discount { get; } = new();
-    public string CartSummary => Cart.Count == 0 ? "No units added" : $"{Cart.Sum(line => line.Count)} units / {Cart.Sum(line => line.BasePieceQuantity)} pieces";
+    public string CartSummary
+    {
+        get
+        {
+            if (Cart.Count == 0) return "No units added";
+            var units = Cart.Sum(line => line.Count);
+            var pieces = Cart.Sum(line => line.BasePieceQuantity);
+            return $"{units} {(units == 1 ? "unit" : "units")} / {pieces} {(pieces == 1 ? "piece" : "pieces")}";
+        }
+    }
     public decimal Subtotal => Cart.Sum(line => line.Amount);
     public decimal Total => Subtotal - Discount.Amount(Subtotal);
     public string TotalDisplay => $"₱{Total:N2}";

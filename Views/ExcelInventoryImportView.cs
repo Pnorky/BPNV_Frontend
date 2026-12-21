@@ -133,7 +133,11 @@ public sealed class ExcelInventoryImportView : UserControl
     private static Control SectionRow()
     {
         var type = Select("ItemType", "DataContext.ItemTypes", typeof(ExcelInventoryImportView));
-        var apply = Button("Apply", "DataContext.ApplySectionCommand", ancestor: typeof(ExcelInventoryImportView));
+        var apply = new ActionButton("Apply", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
+        apply.Bind(Avalonia.Controls.Button.CommandProperty, new Binding("DataContext.ApplySectionCommand")
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ExcelInventoryImportView) }
+        });
         apply.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         apply.VerticalAlignment = VerticalAlignment.Bottom;
         return RowBorder(new Grid
@@ -383,12 +387,10 @@ public sealed class ExcelInventoryImportView : UserControl
         value.Bind(TextBlock.TextProperty, new Binding(path) { StringFormat = format });
         return value;
     }
-    private static Button Button(string text, string command, bool primary = false, Type? ancestor = null)
+    private static Button Button(string text, string command, bool primary = false)
     {
         var value = new ActionButton(text, primary ? ActionButtonVariant.Primary : ActionButtonVariant.Secondary);
-        value.Bind(Avalonia.Controls.Button.CommandProperty, ancestor is null
-            ? new Binding(command)
-            : new Binding(command) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = ancestor } });
+        value.Bind(Avalonia.Controls.Button.CommandProperty, new Binding(command));
         return value;
     }
     private static Border RowBorder(Control child, Thickness? padding = null) => Resource(new Border

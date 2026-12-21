@@ -167,7 +167,11 @@ public class AddProductView : UserControl
 
     private static Control PackageRow()
     {
-        var remove = Button("Remove", "DataContext.RemovePackageCommand", ancestor: typeof(AddProductView));
+        var remove = new ActionButton("Remove", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
+        remove.Bind(Avalonia.Controls.Button.CommandProperty, new Binding("DataContext.RemovePackageCommand")
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(AddProductView) }
+        });
         remove.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         var row = new Grid
         {
@@ -242,10 +246,10 @@ public class AddProductView : UserControl
     private static TextBlock BoundText(string path) { var value = new TextBlock(); Bind(value, TextBlock.TextProperty, path); return value; }
     private static TextBox InputBox(string path, string placeholder) { var value = new TextBox { PlaceholderText = placeholder }; value.Classes.Add("form-input"); Bind(value, TextBox.TextProperty, path); return value; }
     private static NumberField Number(string path, string format, decimal minimum = 0) { var value = new NumberField { Minimum = minimum, Maximum = format.Contains('.') ? decimal.MaxValue : int.MaxValue, FormatString = format, Increment = 1 }; Bind(value, NumberField.ValueProperty, path); return value; }
-    private static Button Button(string text, string command, bool primary = false, Type? ancestor = null)
+    private static Button Button(string text, string command, bool primary = false)
     {
         var value = new ActionButton(text, primary ? ActionButtonVariant.Primary : ActionButtonVariant.Secondary);
-        value.Bind(Avalonia.Controls.Button.CommandProperty, ancestor is null ? new Binding(command) : new Binding(command) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = ancestor } });
+        value.Bind(Avalonia.Controls.Button.CommandProperty, new Binding(command));
         return value;
     }
     private static Border Card(Control child, Thickness padding) { var value = new Border { Padding = padding, Child = child }; value.Classes.Add("theme-card"); return Resource(value, Border.BackgroundProperty, "Card"); }

@@ -12,14 +12,14 @@ namespace AvaloniaApp.Views;
 
 public sealed class OilServicesView : UserControl
 {
-    private const string OwnSuppliesRate = "Change Oil labor (customer brings supplies)";
-    private const string StoreProductsRate = "Change Oil labor (using store products)";
-    private const string DialysisRate = "Transmission Dialysis fee";
+    private const string OwnSuppliesRate = "Oil change labor — Customer brings supplies";
+    private const string StoreProductsRate = "Oil change labor — Uses store products";
+    private const string DialysisRate = "Transmission dialysis fee";
 
     public OilServicesView()
     {
         var save = new ActionButton("Save rates", ActionButtonVariant.Primary);
-        save.Bind(IsEnabledProperty, new Binding(nameof(OilServicesViewModel.CanEditRates)));
+        save.Bind(IsEnabledProperty, new Binding(nameof(OilServicesViewModel.CanSaveRates)));
         save.Click += async (_, _) =>
         {
             if (DataContext is not OilServicesViewModel viewModel || TopLevel.GetTopLevel(this) is not Window owner ||
@@ -34,7 +34,11 @@ public sealed class OilServicesView : UserControl
 
         var reload = new ActionButton("Reload rates", ActionButtonVariant.Secondary);
         reload.Bind(Button.CommandProperty, new Binding(nameof(OilServicesViewModel.LoadCommand)));
-        reload.Bind(IsEnabledProperty, new Binding("!IsBusy"));
+        reload.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.CanReloadRates)));
+
+        var discard = new ActionButton("Discard changes", ActionButtonVariant.Secondary);
+        discard.Bind(Button.CommandProperty, new Binding(nameof(OilServicesViewModel.DiscardRatesCommand)));
+        discard.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.CanSaveRates)));
 
         var editor = new StackPanel
         {
@@ -56,7 +60,7 @@ public sealed class OilServicesView : UserControl
                 new TextBlock { Classes = { "h2" }, Text = "Service rates" },
                 Text("Enter amounts in pesos. Changes apply to future jobs."),
                 editor,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { save, reload } }
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { save, discard, reload } }
             }
         });
         var previewCard = PricingPreview();
@@ -84,9 +88,9 @@ public sealed class OilServicesView : UserControl
         var savedStatus = Text("");
         savedStatus.FontWeight = FontWeight.SemiBold;
         savedStatus.Bind(TextBlock.TextProperty, new Binding(nameof(OilServicesViewModel.SavedRateStatus)));
-        var status = Text("");
+        var status = Muted("");
         status.Bind(TextBlock.TextProperty, new Binding(nameof(OilServicesViewModel.StatusMessage)));
-        status.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground"));
+        status.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.HasRateMessage)));
         var saving = new Loader { Width = 48, VerticalAlignment = VerticalAlignment.Center };
         saving.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.IsSavingRates)));
         Grid.SetColumn(saving, 1);
@@ -99,11 +103,7 @@ public sealed class OilServicesView : UserControl
             {
                 ColumnDefinitions = new ColumnDefinitions("*,Auto"),
                 ColumnSpacing = 12,
-                Children =
-                {
-                    new StackPanel { Spacing = 4, Children = { savedStatus, status } },
-                    saving
-                }
+                Children = { new StackPanel { Spacing = 4, Children = { savedStatus, status } }, saving }
             }
         };
         statusBanner.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary"));
@@ -173,9 +173,6 @@ public sealed class OilServicesView : UserControl
             }
         };
         amounts.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.ShowPricingPreview)));
-
-        var note = Text("Transmission Dialysis includes Change Oil labor. Store products cost extra.");
-        note.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground"));
         return Card(new StackPanel
         {
             Spacing = 12,
@@ -188,7 +185,7 @@ public sealed class OilServicesView : UserControl
                     Children = { new TextBlock { Classes = { "h2" }, Text = "Rate preview" }, unsaved }
                 },
                 amounts,
-                note
+                Muted("Transmission dialysis includes oil-change labor. Store products cost extra.")
             }
         });
     }
@@ -235,11 +232,18 @@ public sealed class OilServicesView : UserControl
         var field = new NumberField { Minimum = 0, Maximum = OilServicesViewModel.MaximumRate, FormatString = "0.00" };
         field.Bind(NumberField.ValueProperty, new Binding(path) { Mode = BindingMode.TwoWay });
         field.Bind(IsVisibleProperty, new Binding($"!{nameof(OilServicesViewModel.IsLoadingRates)}"));
-        Avalonia.Automation.AutomationProperties.SetName(field, label);
+        Avalonia.Automation.AutomationProperties.SetName(field, $"{label} (pesos)");
         var skeleton = new SkeletonBox { Height = 42, CornerRadius = new CornerRadius(7) };
         skeleton.Bind(IsVisibleProperty, new Binding(nameof(OilServicesViewModel.IsLoadingRates)));
         return new StackPanel { Spacing = 4, Children = { Text(label), new Grid { Children = { field, skeleton } } } };
     }
 
     private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    private static TextBlock Muted(string text)
+    {
+        var label = Text(text);
+        label.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground"));
+        return label;
+    }
 }

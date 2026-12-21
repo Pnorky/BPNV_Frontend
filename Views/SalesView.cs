@@ -13,6 +13,8 @@ using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.Controls;
 using AvaloniaApp.Views.UI;
 
+using Lucide.Avalonia;
+
 namespace AvaloniaApp.Views;
 
 public class SalesView : UserControl
@@ -60,7 +62,7 @@ public class SalesView : UserControl
 
     private static Control ProductRow()
     {
-        var add = new Button { Content = "Add piece" }; add.Classes.Add("primary");
+        var add = new ActionButton("Add piece", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
         add.Bind(Avalonia.Controls.Button.CommandProperty, AncestorCommand("AddProductCommand"));
         add.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         Grid.SetColumn(add, 2);
@@ -102,15 +104,16 @@ public class SalesView : UserControl
 
     private static Control CartRow()
     {
-        var remove = Button("Remove", "RemoveLineCommand", true, ancestor: true); remove.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding()); Grid.SetColumn(remove, 1);
-        var minus = Button("-", "DecreaseQuantityCommand", false, ancestor: true);
-        minus.Width = 36;
-        minus.Padding = new Thickness(0);
+        var remove = ActionButton.IconOnly("Remove item from sale", LucideIconKind.Trash2, ActionButtonVariant.Danger);
+        remove.Bind(Avalonia.Controls.Button.CommandProperty, AncestorCommand("RemoveLineCommand"));
+        remove.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
+        Grid.SetColumn(remove, 1);
+        var minus = ActionButton.IconOnly("Decrease quantity", LucideIconKind.Minus);
+        minus.Bind(Avalonia.Controls.Button.CommandProperty, AncestorCommand("DecreaseQuantityCommand"));
         minus.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         var count = Text("Count", FontWeight.Bold); count.HorizontalAlignment = HorizontalAlignment.Center; count.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(count, 1);
-        var plus = Button("+", "IncreaseQuantityCommand", false, ancestor: true);
-        plus.Width = 36;
-        plus.Padding = new Thickness(0);
+        var plus = ActionButton.IconOnly("Increase quantity", LucideIconKind.Plus);
+        plus.Bind(Avalonia.Controls.Button.CommandProperty, AncestorCommand("IncreaseQuantityCommand"));
         plus.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         Grid.SetColumn(plus, 2);
         var amount = Text("AmountDisplay", FontWeight.Bold); amount.VerticalAlignment = VerticalAlignment.Center; amount.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(amount, 3);
@@ -173,7 +176,7 @@ public class SalesView : UserControl
     private static Border Card(Control child) { var value = new Border { Padding = new Thickness(20), Child = child }; value.Classes.Add("theme-card"); value.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Card")); return value; }
     private static TextBlock Heading(string text) { var value = new TextBlock { Text = text }; value.Classes.Add("h2"); return value; }
     private static TextBlock Text(string path, FontWeight? weight = null, string? resource = null, string? format = null) { var value = new TextBlock { FontWeight = weight ?? FontWeight.Normal }; value.Bind(TextBlock.TextProperty, new Binding(path) { StringFormat = format }); if (resource is not null) value.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension(resource)); return value; }
-    private static Button Button(string text, string command, bool primary, bool ancestor = false) { var value = new ActionButton(text, primary ? ActionButtonVariant.Primary : ActionButtonVariant.Secondary); value.Bind(Avalonia.Controls.Button.CommandProperty, ancestor ? AncestorCommand(command) : new Binding(command)); return value; }
+    private static Button Button(string text, string command, bool primary) { var value = new ActionButton(text, primary ? ActionButtonVariant.Primary : ActionButtonVariant.Secondary); value.Bind(Avalonia.Controls.Button.CommandProperty, new Binding(command)); return value; }
     private static Binding AncestorCommand(string command) => new($"DataContext.{command}") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ListBox) } };
     private static T At<T>(T value, int column = 0, int row = 0) where T : Control { Grid.SetColumn(value, column); Grid.SetRow(value, row); return value; }
 }

@@ -21,7 +21,7 @@ public class StatusToColorConverter : IValueConverter
                 => ("Pending", "PendingForeground"),
             "er" or "stat" or "out of stock" or "critical" or "inactive" or "delinquent" or "invalid" or "voided" or "rejected"
                 => ("DestructiveRed", "DestructiveForeground"),
-            _ => ("GrayBlue", "InformationForeground")
+            _ => ("Muted", "MutedForeground")
         };
     }
 

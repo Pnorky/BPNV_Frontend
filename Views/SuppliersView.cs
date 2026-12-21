@@ -5,11 +5,14 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using AvaloniaApp.Services;
 using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.Dialogs;
 using AvaloniaApp.Views.UI;
+
+using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views;
 
@@ -17,7 +20,16 @@ public class SuppliersView : UserControl
 {
     public SuppliersView()
     {
-        var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0) };
+        list.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>())
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.PaddingProperty, new Thickness(0)),
+                new Setter(ListBoxItem.MarginProperty, new Thickness(0)),
+                new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)
+            }
+        });
         list.Bind(ItemsControl.ItemsSourceProperty, new Binding("FilteredSuppliers"));
         list.ItemTemplate = new FuncDataTemplate<SupplierResponse>((_, _) => SupplierRow(), true);
         var rows = SkeletonRows.Wrap(list, nameof(SuppliersViewModel.IsLoading));
@@ -79,6 +91,7 @@ public class SuppliersView : UserControl
             label.FontSize = 10;
             label.FontWeight = FontWeight.SemiBold;
             label.LetterSpacing = 0.6;
+            if (index == labels.Length - 1) label.HorizontalAlignment = HorizontalAlignment.Center;
             grid.Children.Add(At(label, column: index));
         }
 
@@ -89,7 +102,7 @@ public class SuppliersView : UserControl
 
     private static Control SupplierRow()
     {
-        var edit = Button("Edit", null, false);
+        var edit = ActionButton.IconOnly("Edit supplier", LucideIconKind.Pencil);
         edit.Click += async (_, _) =>
         {
             if (edit.DataContext is not SupplierResponse supplier || GetViewModel(edit) is not { } viewModel ||
@@ -99,7 +112,7 @@ public class SuppliersView : UserControl
             if (dialog.Confirmed)
                 await viewModel.UpdateSupplierAsync(supplier, dialog.NameValue, dialog.ContactValue, dialog.PhoneValue);
         };
-        var deactivate = new ActionButton("Deactivate", ActionButtonVariant.Danger, ActionButtonSize.Sm);
+        var deactivate = ActionButton.IconOnly("Deactivate supplier", LucideIconKind.Ban, ActionButtonVariant.Danger);
         deactivate.Click += async (sender, _) =>
         {
             if (sender is not Button button || button.DataContext is not SupplierResponse supplier ||
@@ -112,14 +125,21 @@ public class SuppliersView : UserControl
                 return dialog.Confirmed;
             });
         };
-        var restore = Button("Restore", null, false);
+        var restore = ActionButton.IconOnly("Restore supplier", LucideIconKind.RotateCcw);
         restore.IsVisible = false;
         restore.Click += async (_, _) =>
         {
             if (restore.DataContext is SupplierResponse supplier && GetViewModel(restore) is { } viewModel)
                 await viewModel.ReactivateSupplierAsync(supplier);
         };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { edit, deactivate, restore } };
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 8,
+            Children = { edit, deactivate, restore }
+        };
         void UpdateActionVisibility()
         {
             if (actions.DataContext is SupplierResponse supplier)
@@ -151,7 +171,7 @@ public class SuppliersView : UserControl
 
     // Keep status and action columns identical between the header and each row.
     // Auto-sized columns were measured from different content in each grid.
-    private static ColumnDefinitions SupplierColumns() => new("1.4*,1*,1*,112,174");
+    private static ColumnDefinitions SupplierColumns() => new("1.4*,1*,1*,112,88");
     internal static async Task ConfirmDeactivationAsync(
         SupplierResponse supplier,
         SuppliersViewModel viewModel,
@@ -163,7 +183,7 @@ public class SuppliersView : UserControl
         control.GetVisualAncestors().OfType<SuppliersView>().FirstOrDefault()?.DataContext as SuppliersViewModel;
     private static Border StatusBadge()
     {
-        var badge = new AvaloniaApp.Views.UI.StatusBadge();
+        var badge = new AvaloniaApp.Views.UI.StatusBadge { VerticalAlignment = VerticalAlignment.Center };
         badge.Bind(AvaloniaApp.Views.UI.StatusBadge.StatusProperty, new Binding("Status"));
         return badge;
     }
@@ -180,7 +200,17 @@ public class SuppliersView : UserControl
         return value;
     }
     private static Border Status() { var value = new Border { Padding = new Thickness(12, 8), CornerRadius = new CornerRadius(7), Child = Bound("StatusMessage") }; value.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary")); return value; }
-    private static TextBlock Bound(string path, FontWeight? weight = null) { var value = new TextBlock { FontWeight = weight ?? FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center }; value.Bind(TextBlock.TextProperty, new Binding(path)); return value; }
+    private static TextBlock Bound(string path, FontWeight? weight = null)
+    {
+        var value = new TextBlock
+        {
+            FontWeight = weight ?? FontWeight.Normal,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        value.Bind(TextBlock.TextProperty, new Binding(path));
+        return value;
+    }
     private static TextBlock Muted(string text) { var value = new TextBlock { Text = text }; value.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground")); return value; }
     private static T At<T>(T value, int row = 0, int column = 0) where T : Control { Grid.SetRow(value, row); Grid.SetColumn(value, column); return value; }
 }

@@ -15,7 +15,6 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     private int _draftVersion;
     private CreateOilServicePurchaseOrderRequest? _pendingPurchaseOrder;
 
-    [ObservableProperty] private string? _customerSearch;
     [ObservableProperty] private string? _newCustomerName;
     [ObservableProperty] private string? _newPhone;
     [ObservableProperty] private string? _newBillingAddress;
@@ -24,8 +23,8 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     [ObservableProperty] private string? _newPlate;
     [ObservableProperty] private string? _newVehicleDescription;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanPostPurchaseOrder))] private bool _isCreating;
-    [ObservableProperty] private string? _productSearch;
     [ObservableProperty] private string? _barcode;
+    [ObservableProperty] private bool _showProductSearch;
     [ObservableProperty] private IReadOnlyList<CustomerResponse> _customers = [];
     [ObservableProperty] private CustomerResponse? _selectedCustomer;
     [ObservableProperty] private IReadOnlyList<CustomerVehicleResponse> _vehicles = [];
@@ -35,8 +34,6 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     [ObservableProperty] private IReadOnlyList<ProductUnitResponse> _units = [];
     [ObservableProperty] private ProductUnitResponse? _selectedUnit;
     [ObservableProperty] private decimal _productCount = 1;
-    [ObservableProperty] private OilServiceEstimateProduct? _selectedDraftProduct;
-    [ObservableProperty] private OilServiceEstimateMaterial? _selectedMaterial;
     [ObservableProperty] private string? _materialDescription;
     [ObservableProperty] private string? _materialUnit;
     [ObservableProperty] private decimal _materialQuantity = 1;
@@ -48,9 +45,8 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     [ObservableProperty] private string? _jobNote;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDraftLocked), nameof(CanPostPurchaseOrder))]
     private bool _isPosting;
-    [ObservableProperty] private bool _applyDiscount;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscountActionText))] private bool _applyDiscount;
     [ObservableProperty] private ApiOilServiceDiscountType _discountType;
-    [ObservableProperty] private ApiOilServiceDiscountScope _discountScope;
     [ObservableProperty] private decimal _discountValue;
     [ObservableProperty] private string? _discountReason;
     [ObservableProperty] private string _message = "Select a customer and vehicle to estimate service charges.";
@@ -60,6 +56,7 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     public ObservableCollection<OilServiceEstimateProduct> Products { get; } = [];
     public ObservableCollection<OilServiceEstimateMaterial> Materials { get; } = [];
     public bool CanManageCustomers { get; } = canManageCustomers;
+    public string DiscountActionText => ApplyDiscount ? "Remove discount" : "Add discount";
     public bool HasQuote => Quote is not null;
     public bool ShowPurchaseOrder => Quote is { AllowPurchaseOrders: true, Total: > 0 };
     public bool IsDraftLocked => IsPosting || _pendingPurchaseOrder is not null;
@@ -89,16 +86,25 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     partial void OnServiceTypeChanged(ApiOilServiceType value) => InvalidateQuote();
     partial void OnApplyDiscountChanged(bool value) => InvalidateQuote();
     partial void OnDiscountTypeChanged(ApiOilServiceDiscountType value) => InvalidateQuote();
-    partial void OnDiscountScopeChanged(ApiOilServiceDiscountScope value) => InvalidateQuote();
     partial void OnDiscountValueChanged(decimal value) => InvalidateQuote();
     partial void OnDiscountReasonChanged(string? value) => InvalidateQuote();
 
-    [RelayCommand]
-    private Task FindCustomersAsync() => RunAsync(async () =>
+    internal async Task SearchCustomersAsync(string search, CancellationToken cancellationToken)
     {
-        Customers = (await api.GetCustomersAsync(search: CustomerSearch?.Trim(), pageSize: 100)).Items;
-        Message = Customers.Count == 0 ? "No matching customer accounts." : "Select a customer to load their vehicles.";
-    }, "Customers could not be loaded.");
+        Customers = [];
+        try
+        {
+            if (search.Length > 0) await Task.Delay(200, cancellationToken);
+            var page = await api.GetCustomersAsync(search, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            Customers = page.Items;
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                Message = UserFacingErrors.Get(exception, "Customers could not be loaded.");
+        }
+    }
 
     [RelayCommand]
     private Task CreateCustomerAndVehicleAsync() => CreateVehicleForAsync(createCustomer: true);
@@ -106,25 +112,50 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     [RelayCommand]
     private Task CreateVehicleAsync() => CreateVehicleForAsync(createCustomer: false);
 
-    [RelayCommand]
-    private Task FindProductsAsync() => RunAsync(async () =>
+    internal async Task SearchProductsAsync(string search, CancellationToken cancellationToken)
     {
-        Catalog = (await api.GetPosProductsAsync(ProductSearch?.Trim())).Items;
-        Message = Catalog.Count == 0 ? "No matching sellable products." : "Select a product and unit to add.";
-    }, "Products could not be loaded.");
+        Catalog = [];
+        try
+        {
+            if (search.Length > 0) await Task.Delay(200, cancellationToken);
+            var page = await api.GetPosProductsAsync(search, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            Catalog = page.Items;
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                Message = UserFacingErrors.Get(exception, "Products could not be loaded.");
+        }
+    }
 
     [RelayCommand]
-    private Task ScanAsync() => RunAsync(async () =>
+    private async Task ScanAsync()
     {
         if (string.IsNullOrWhiteSpace(Barcode)) return;
-        var product = await api.GetProductByBarcodeAsync(Barcode.Trim());
-        if (product.SelectedUnit is not { IsActive: true } unit)
+        var barcode = Barcode.Trim();
+        try
         {
-            Message = "No active unit matches this barcode.";
-            return;
+            var product = await api.GetProductByBarcodeAsync(barcode);
+            if (IsDraftLocked) return;
+            if (product.SelectedUnit is not { IsActive: true } unit)
+            {
+                ShowProductSearch = true;
+                Message = "No active unit matches this barcode. Search by product name or SKU.";
+                return;
+            }
+            if (AddProduct(product, unit, 1) && Barcode?.Trim() == barcode) Barcode = null;
         }
-        if (AddProduct(product, unit, 1)) Barcode = null;
-    }, "The barcode could not be found.");
+        catch (ApiClientException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            ShowProductSearch = true;
+            Message = "Barcode not found. Search by product name or SKU.";
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            Message = UserFacingErrors.Get(exception, "The barcode could not be looked up.");
+        }
+    }
 
     [RelayCommand]
     private void AddSelectedProduct()
@@ -135,21 +166,29 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
             Message = "Select a product and enter a positive whole quantity.";
             return;
         }
-        if (AddProduct(product, unit, (int)ProductCount)) ProductCount = 1;
+        if (AddProduct(product, unit, (int)ProductCount))
+        {
+            Barcode = null;
+            ProductCount = 1;
+            SelectedProduct = null;
+            ShowProductSearch = false;
+        }
     }
 
     [RelayCommand]
-    private void RemoveProduct()
+    private void RemoveProduct(OilServiceEstimateProduct? product)
     {
-        if (SelectedDraftProduct is not { } product) return;
-        Products.Remove(product);
-        SelectedDraftProduct = null;
-        InvalidateQuote();
+        if (product is not null && Products.Remove(product)) InvalidateQuote();
     }
 
     [RelayCommand]
     private void AddMaterial()
     {
+        if (Materials.Count >= 100)
+        {
+            Message = "A job can have up to 100 customer-supplied material lines.";
+            return;
+        }
         if (string.IsNullOrWhiteSpace(MaterialDescription) || string.IsNullOrWhiteSpace(MaterialUnit) ||
             MaterialQuantity is <= 0 or > 999999999999999.99m || decimal.Round(MaterialQuantity, 2) != MaterialQuantity)
         {
@@ -163,12 +202,13 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
     }
 
     [RelayCommand]
-    private void RemoveMaterial()
+    private void RemoveMaterial(OilServiceEstimateMaterial? material)
     {
-        if (SelectedMaterial is not { } material) return;
-        Materials.Remove(material);
-        SelectedMaterial = null;
+        if (material is not null) Materials.Remove(material);
     }
+
+    [RelayCommand]
+    private void ToggleDiscount() => ApplyDiscount = !ApplyDiscount;
 
     [RelayCommand]
     private async Task PreviewAsync()
@@ -233,11 +273,12 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
             SelectedCustomer = null;
             ApplyDiscount = false;
             DiscountType = ApiOilServiceDiscountType.Percentage;
-            DiscountScope = ApiOilServiceDiscountScope.ServiceOnly;
             DiscountValue = 0;
             DiscountReason = null;
             Products.Clear();
             Materials.Clear();
+            Barcode = null;
+            ShowProductSearch = false;
             PurchaseOrderNumber = Odometer = JobNote = null;
             Message = $"Posted {details.Job.JobNumber} · {details.ChargeNumber} · ₱{details.Job.Total:N2}.";
         }
@@ -260,7 +301,7 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
 
     private OilServiceQuoteRequest BuildQuoteRequest(Guid customer, Guid vehicle) => new(customer, vehicle, ServiceType,
         Products.Select(line => new OilServiceQuoteProductRequest(line.UnitId, line.Count)).ToArray(),
-        ApplyDiscount ? new(DiscountType, DiscountScope, DiscountValue, DiscountReason!.Trim()) : null);
+        ApplyDiscount ? new(DiscountType, ApiOilServiceDiscountScope.ServiceAndProducts, DiscountValue, DiscountReason!.Trim()) : null);
 
     private bool TryReadOdometer(out uint? odometer)
     {
@@ -363,15 +404,6 @@ public partial class OilServiceEstimateViewModel(StoreApiClient api, bool canMan
             Message = detail == fallback ? fallback : $"{fallback} {detail}";
         }
         finally { IsCreating = false; }
-    }
-
-    private async Task RunAsync(Func<Task> operation, string fallback)
-    {
-        try { await operation(); }
-        catch (Exception exception) when (IsApiFailure(exception))
-        {
-            Message = UserFacingErrors.Get(exception, fallback);
-        }
     }
 
     private void InvalidateQuote()

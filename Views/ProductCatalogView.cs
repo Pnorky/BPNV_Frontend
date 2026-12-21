@@ -6,9 +6,12 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Styling;
 using AvaloniaApp.Services;
 using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.UI;
+
+using Lucide.Avalonia;
 
 namespace AvaloniaApp.Views;
 
@@ -16,14 +19,24 @@ public class ProductCatalogView : UserControl
 {
     public ProductCatalogView()
     {
-        var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0) };
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
+        list.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>())
+        {
+            Setters =
+            {
+                new Setter(ListBoxItem.PaddingProperty, new Thickness(0)),
+                new Setter(ListBoxItem.MarginProperty, new Thickness(0)),
+                new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)
+            }
+        });
         list.Bind(ItemsControl.ItemsSourceProperty, new Binding("FilteredProducts"));
         list.ItemTemplate = new FuncDataTemplate<ProductResponse>((_, _) => ProductRow(), true);
         var rows = SkeletonRows.Wrap(list, nameof(ProductCatalogViewModel.IsLoading));
         Grid.SetRow(rows, 1);
         var tableSurface = new Grid
         {
-            MinWidth = 1420,
+            MinWidth = 1120,
             RowDefinitions = new RowDefinitions("Auto,*"),
             Children = { CatalogHeader(), rows }
         };
@@ -35,6 +48,7 @@ public class ProductCatalogView : UserControl
             {
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = tableSurface
             }
         };
@@ -55,28 +69,27 @@ public class ProductCatalogView : UserControl
 
     private static Control ProductRow()
     {
-        var edit = Action("Edit", "DataContext.EditCommand");
-        var stockCount = Action("Stock count", "DataContext.RecordStockCountCommand");
+        var edit = Action("Edit product", LucideIconKind.Pencil, "DataContext.EditCommand");
+        var stockCount = Action("Record stock count", LucideIconKind.ClipboardList, "DataContext.RecordStockCountCommand");
         stockCount.Bind(Visual.IsVisibleProperty, new Binding(nameof(ProductResponse.CanRecordStockCount)));
-        var labels = Action("Labels", "DataContext.LabelsCommand");
+        var labels = Action("Product labels", LucideIconKind.Tags, "DataContext.LabelsCommand");
         labels.Bind(Visual.IsVisibleProperty, new Binding(nameof(ProductResponse.IsActive)));
-        var deactivate = DangerLink("Deactivate", "DataContext.DeactivateCommand");
+        var deactivate = Action("Deactivate product", LucideIconKind.Ban, "DataContext.DeactivateCommand", ActionButtonVariant.Danger);
         deactivate.Bind(Visual.IsVisibleProperty, new Binding(nameof(ProductResponse.IsActive)));
-        var reactivate = Action("Reactivate", "DataContext.ReactivateCommand");
+        var reactivate = Action("Reactivate product", LucideIconKind.RotateCcw, "DataContext.ReactivateCommand");
         reactivate.Bind(Visual.IsVisibleProperty, new Binding(nameof(ProductResponse.IsInactive)));
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Children = { edit, labels, stockCount, deactivate, reactivate }
         };
         var row = new Grid
         {
-            MinWidth = 1550,
             ColumnDefinitions = CatalogColumns(),
-            ColumnSpacing = 14,
+            ColumnSpacing = 10,
             Children =
             {
                 new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Text("Name", FontWeight.SemiBold), Text("Sku", resource: "MutedForeground"), Text("BarcodeDisplay", resource: "MutedForeground") } },
@@ -104,7 +117,7 @@ public class ProductCatalogView : UserControl
 
     private static Border CatalogHeader()
     {
-        var grid = new Grid { MinWidth = 1550, ColumnDefinitions = CatalogColumns(), ColumnSpacing = 14 };
+        var grid = new Grid { ColumnDefinitions = CatalogColumns(), ColumnSpacing = 10 };
         var labels = new[] { "PRODUCT", "SUPPLIER", "TYPE / STOCK", "STOCK / REORDER", "STATUS", "PURCHASE / PIECE", "SELLING", "EMPLOYEE", "ACTIONS" };
         for (var index = 0; index < labels.Length; index++)
         {
@@ -112,8 +125,7 @@ public class ProductCatalogView : UserControl
             label.FontSize = 10;
             label.FontWeight = FontWeight.SemiBold;
             label.LetterSpacing = 0.6;
-            if (index == labels.Length - 1)
-                label.HorizontalAlignment = HorizontalAlignment.Right;
+            if (index == labels.Length - 1) label.HorizontalAlignment = HorizontalAlignment.Center;
             grid.Children.Add(At(label, column: index));
         }
 
@@ -122,11 +134,12 @@ public class ProductCatalogView : UserControl
         return header;
     }
 
-    private static ColumnDefinitions CatalogColumns() => new("220,165,170,180,120,120,100,110,330");
+    private static ColumnDefinitions CatalogColumns() => new("*,112,112,124,94,106,78,83,164");
 
-    private static Button Action(string text, string commandPath)
+    private static Button Action(string label, LucideIconKind icon, string commandPath,
+        ActionButtonVariant variant = ActionButtonVariant.Ghost)
     {
-        var button = new ActionButton(text, ActionButtonVariant.Secondary, ActionButtonSize.Sm);
+        var button = ActionButton.IconOnly(label, icon, variant);
         button.Bind(Button.CommandProperty, new Binding(commandPath)
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ProductCatalogView) }
@@ -137,26 +150,6 @@ public class ProductCatalogView : UserControl
 
     private static Border Status() { var value = new Border { Padding = new Thickness(12, 8), CornerRadius = new CornerRadius(7), Child = Text("StatusMessage") }; value.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Secondary")); return value; }
     private static StatusBadge Badge(string path) { var value = new StatusBadge { VerticalAlignment = VerticalAlignment.Center }; value.Bind(StatusBadge.StatusProperty, new Binding(path)); return value; }
-    private static Button DangerLink(string text, string commandPath)
-    {
-        var button = new Button
-        {
-            Content = text,
-            Background = Brushes.Transparent,
-            BorderBrush = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0),
-            MinHeight = 32,
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        button.Bind(Button.ForegroundProperty, new DynamicResourceExtension("Destructive"));
-        button.Bind(Button.CommandProperty, new Binding(commandPath)
-        {
-            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ProductCatalogView) }
-        });
-        button.Bind(Button.CommandParameterProperty, new Binding());
-        return button;
-    }
     private static TextBlock Muted(string text) { var value = new TextBlock { Text = text }; value.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("MutedForeground")); return value; }
     private static TextBlock Text(string path, FontWeight? weight = null, string? resource = null, bool vertical = false) { var value = new TextBlock { FontWeight = weight ?? FontWeight.Normal, VerticalAlignment = vertical ? VerticalAlignment.Center : VerticalAlignment.Top, TextWrapping = TextWrapping.Wrap }; value.Bind(TextBlock.TextProperty, new Binding(path)); if (resource is not null) value.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension(resource)); return value; }
     private static T At<T>(T value, int row = 0, int column = 0) where T : Control { Grid.SetRow(value, row); Grid.SetColumn(value, column); return value; }

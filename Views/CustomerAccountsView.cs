@@ -215,7 +215,8 @@ public sealed class CustomerAccountsView : UserControl
         table.Columns.Add(PagedTableColumn.Create<CustomerVehicleResponse, string>("PLATE / UNIT", item => item.PlateOrUnitNumber, Star(1.2)));
         table.Columns.Add(PagedTableColumn.Create<CustomerVehicleResponse, string>("DESCRIPTION", item => item.Description ?? "-", Star(2)));
         table.Columns.Add(PagedTableColumn.CreateStatus<CustomerVehicleResponse>(item => item.IsActive ? "Active" : "Inactive", new GridLength(110)));
-        var actions = PagedTableColumn.Create<CustomerVehicleResponse, string>("ACTIONS", _ => "", Star(1.2), false);
+        var actions = PagedTableColumn.Create<CustomerVehicleResponse, string>("ACTIONS", _ => "", new GridLength(120), false);
+        actions.HorizontalAlignment = HorizontalAlignment.Center;
         actions.CellTemplate = new FuncDataTemplate<CustomerVehicleResponse>((_, _) => VehicleActions(), true);
         table.Columns.Add(actions);
 
@@ -234,10 +235,11 @@ public sealed class CustomerAccountsView : UserControl
 
     private static Control VehicleActions()
     {
-        var deactivate = Button("Deactivate", "DataContext.DeactivateVehicleCommand", ActionButtonVariant.Danger,
-            typeof(CustomerDetailsDialog));
-        var reactivate = Button("Reactivate", "DataContext.ReactivateVehicleCommand", ActionButtonVariant.Secondary,
-            typeof(CustomerDetailsDialog));
+        var deactivate = new ActionButton("Deactivate", ActionButtonVariant.Danger, ActionButtonSize.Sm);
+        var reactivate = new ActionButton("Reactivate", ActionButtonVariant.Ghost, ActionButtonSize.Sm);
+        var dialogSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(CustomerDetailsDialog) };
+        deactivate.Bind(Avalonia.Controls.Button.CommandProperty, new Binding("DataContext.DeactivateVehicleCommand") { RelativeSource = dialogSource });
+        reactivate.Bind(Avalonia.Controls.Button.CommandProperty, new Binding("DataContext.ReactivateVehicleCommand") { RelativeSource = dialogSource });
         deactivate.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         reactivate.Bind(Avalonia.Controls.Button.CommandParameterProperty, new Binding());
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { deactivate, reactivate } };
@@ -264,6 +266,8 @@ public sealed class CustomerAccountsView : UserControl
             MinWidth = 850;
             MinHeight = 600;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            this.BindResource(BackgroundProperty, "Card");
+            this.BindResource(ForegroundProperty, "Foreground");
             DataContext = viewModel;
 
             var close = new ActionButton("Close", ActionButtonVariant.Secondary);
@@ -304,11 +308,10 @@ public sealed class CustomerAccountsView : UserControl
     }
 
     private static ActionButton Button(string text, string command,
-        ActionButtonVariant variant = ActionButtonVariant.Secondary, Type? ancestor = null)
+        ActionButtonVariant variant = ActionButtonVariant.Secondary)
     {
         var button = new ActionButton(text, variant, ActionButtonSize.Sm);
-        button.Bind(Avalonia.Controls.Button.CommandProperty, ancestor is null ? new Binding(command) : new Binding(command)
-        { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = ancestor } });
+        button.Bind(Avalonia.Controls.Button.CommandProperty, new Binding(command));
         return button;
     }
 

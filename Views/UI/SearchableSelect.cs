@@ -43,6 +43,7 @@ public sealed class SearchableSelect : Grid
     private readonly TextBox _search;
     private readonly ListBox _list;
     private readonly TextBlock _empty;
+    private CancellationTokenSource? _searchRequest;
     private bool _updatingSelection;
 
     public SearchableSelect()
@@ -86,7 +87,11 @@ public sealed class SearchableSelect : Grid
 
         _search = new TextBox { PlaceholderText = "Search options...", Margin = new Thickness(8) };
         _search.Classes.Add("form-input");
-        _search.TextChanged += (_, _) => RefreshItems();
+        _search.TextChanged += (_, _) =>
+        {
+            if (SearchAsync is null) RefreshItems();
+            else if (_popup?.IsOpen == true) RequestSearch();
+        };
         _search.KeyDown += OnSearchKeyDown;
 
         _list = new ListBox
@@ -142,6 +147,7 @@ public sealed class SearchableSelect : Grid
             IsLightDismissEnabled = true,
             Child = _popupCard
         };
+        _popup.Closed += (_, _) => _searchRequest?.Cancel();
 
         Children.Add(_anchor);
         Children.Add(_popup);
@@ -155,6 +161,7 @@ public sealed class SearchableSelect : Grid
     public string? PlaceholderText { get => GetValue(PlaceholderTextProperty); set => SetValue(PlaceholderTextProperty, value); }
     public bool AllowCustomValue { get => GetValue(AllowCustomValueProperty); set => SetValue(AllowCustomValueProperty, value); }
     public Func<object, string>? SearchTextSelector { get; set; }
+    public Func<string, CancellationToken, Task>? SearchAsync { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -171,11 +178,34 @@ public sealed class SearchableSelect : Grid
     private void TogglePopup()
     {
         if (_popup.IsOpen) { _popup.IsOpen = false; return; }
+        Open();
+    }
+
+    internal void Open()
+    {
+        if (_popup.IsOpen) return;
         _search.Text = string.Empty;
         RefreshItems();
         _popupCard.Width = Math.Max(Bounds.Width, 180);
         _popup.IsOpen = true;
+        if (SearchAsync is not null) RequestSearch();
         Dispatcher.UIThread.Post(() => _search.Focus());
+    }
+
+    private async void RequestSearch()
+    {
+        _searchRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _searchRequest = request;
+        try
+        {
+            await SearchAsync!(_search.Text?.Trim() ?? "", request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (_searchRequest == request) _searchRequest = null;
+        }
     }
 
     private void RefreshItems()
@@ -183,7 +213,7 @@ public sealed class SearchableSelect : Grid
         if (_list is null) return;
         var source = ItemsSource?.Cast<object>() ?? [];
         var search = _search?.Text?.Trim();
-        var filtered = string.IsNullOrWhiteSpace(search)
+        var filtered = SearchAsync is not null || string.IsNullOrWhiteSpace(search)
             ? source.ToArray()
             : source.Where(item => SearchText(item).Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
         _updatingSelection = true;
@@ -200,8 +230,8 @@ public sealed class SearchableSelect : Grid
         if (_updatingSelection || _list.SelectedItem is null) return;
         SetCurrentValue(SelectedItemProperty, _list.SelectedItem);
         UpdateSelectedContent();
-        _search.Text = string.Empty;
         _popup.IsOpen = false;
+        _search.Text = string.Empty;
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

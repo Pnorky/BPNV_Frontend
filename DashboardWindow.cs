@@ -154,6 +154,7 @@ public class DashboardWindow : Window
             SelectionMode = SelectionMode.Single,
             BorderThickness = new Thickness(0),
             Background = Brushes.Transparent,
+            Classes = { "sidebar-nav" },
             ItemTemplate = new FuncDataTemplate<NavItem>((item, _) => CreateNavItem(item!), true)
         };
         _navList.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(DashboardViewModel.NavItems)));
@@ -352,7 +353,7 @@ public class DashboardWindow : Window
 
     private void ConfigureStyles()
     {
-        AddStyle(x => x.OfType<ListBoxItem>(),
+        AddStyle(x => x.OfType<ListBox>().Class("sidebar-nav").Descendant().OfType<ListBoxItem>(),
             new Setter(TemplatedControl.PaddingProperty, new Thickness(12, 7)),
             new Setter(Layoutable.MarginProperty, new Thickness(4, 1)),
             new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
@@ -360,12 +361,12 @@ public class DashboardWindow : Window
             new Setter(TemplatedControl.BorderBrushProperty, Brushes.Transparent),
             new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(6)),
             new Setter(InputElement.CursorProperty, new Cursor(StandardCursorType.Hand)));
-        AddStyle(x => x.OfType<ListBoxItem>().Class(":pointerover").Template().OfType<ContentPresenter>(),
+        AddStyle(x => x.OfType<ListBox>().Class("sidebar-nav").Descendant().OfType<ListBoxItem>().Class(":pointerover").Template().OfType<ContentPresenter>(),
             new Setter(ContentPresenter.BackgroundProperty, new DynamicResourceExtension("NavHover")));
-        AddStyle(x => x.OfType<ListBoxItem>().Class(":selected"),
+        AddStyle(x => x.OfType<ListBox>().Class("sidebar-nav").Descendant().OfType<ListBoxItem>().Class(":selected"),
             new Setter(TemplatedControl.BorderBrushProperty, new DynamicResourceExtension("Primary")),
             new Setter(TemplatedControl.FontWeightProperty, FontWeight.SemiBold));
-        AddStyle(x => x.OfType<ListBoxItem>().Class(":selected").Template().OfType<ContentPresenter>(),
+        AddStyle(x => x.OfType<ListBox>().Class("sidebar-nav").Descendant().OfType<ListBoxItem>().Class(":selected").Template().OfType<ContentPresenter>(),
             new Setter(ContentPresenter.BackgroundProperty, new DynamicResourceExtension("NavSelected")));
         AddStyle(x => x.OfType<Button>().Class("sidebar-toggle"),
             new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),

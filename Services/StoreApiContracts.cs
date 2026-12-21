@@ -147,7 +147,7 @@ public sealed record ProductResponse(
     public bool CanRecordStockCount => IsActive && !IsPerishable;
     public string HandlingDisplay => string.Join(" · ", new[]
     {
-        IsSellable ? "Sellable" : "Internal",
+        !IsActive ? "Sales disabled" : IsSellable ? "Sellable" : "Internal",
         IsPerishable ? "Perishable" : null
     }.Where(value => value is not null));
 }

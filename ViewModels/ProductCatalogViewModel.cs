@@ -81,6 +81,7 @@ public partial class ProductCatalogViewModel : ObservableObject
             return;
         }
 
+        var previousStatus = StatusMessage;
         IsBusy = true;
         StatusMessage = "Loading active suppliers...";
         try
@@ -90,6 +91,7 @@ public partial class ProductCatalogViewModel : ObservableObject
             var reportCategoriesTask = _api.GetManagedCategoriesAsync(ApiManagedCategoryKind.SalesReport);
             await Task.WhenAll(suppliersTask, categoriesTask, reportCategoriesTask);
             var suppliers = await suppliersTask;
+            StatusMessage = previousStatus;
             IsBusy = false;
             var dialog = new ProductEditDialog(new ProductEditViewModel(product, suppliers, (await categoriesTask).Select(item => item.Name).ToArray(), (await reportCategoriesTask).Select(item => item.Name).ToArray()));
             var request = await dialog.ShowDialog<UpdateProductRequest?>(owner);

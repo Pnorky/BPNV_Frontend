@@ -17,9 +17,10 @@ public sealed class PageTopBar : UserControl
     public static readonly StyledProperty<object?> PageProperty =
         AvaloniaProperty.Register<PageTopBar, object?>(nameof(Page));
 
-    private readonly StackPanel _filters;
+    private readonly WrapPanel _filters;
     private readonly StackPanel _actions;
     private readonly Border _loadingHost;
+    private readonly Grid _layout;
 
     public event EventHandler<string>? NavigationRequested;
 
@@ -39,10 +40,11 @@ public sealed class PageTopBar : UserControl
         title.Classes.Add("h2");
         title.Bind(TextBlock.TextProperty, new Binding(nameof(DashboardViewModel.PageTitle)));
 
-        _filters = new StackPanel
+        _filters = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            ItemSpacing = 8,
+            LineSpacing = 8,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -79,9 +81,10 @@ public sealed class PageTopBar : UserControl
             Children = { storeClock, businessHours }
         };
 
-        var layout = new Grid
+        _layout = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
             ColumnSpacing = 8,
             VerticalAlignment = VerticalAlignment.Center,
             Children = { title, _filters, _actions, clockPanel }
@@ -90,15 +93,16 @@ public sealed class PageTopBar : UserControl
 
         var border = new Border
         {
-            Height = 64,
+            MinHeight = 64,
             Padding = new Thickness(24, 10),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = layout
+            Child = _layout
         };
         border.Bind(Border.BackgroundProperty, new DynamicResourceExtension("Card"));
         border.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("Border"));
         _loadingHost = new Border { VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
         Content = new Grid { Children = { border, _loadingHost } };
+        SizeChanged += (_, args) => ReflowFilters(args.NewSize.Width);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -112,7 +116,11 @@ public sealed class PageTopBar : UserControl
         _filters.Children.Clear();
         _actions.Children.Clear();
         _loadingHost.Child = null;
-        if (Page is null) return;
+        if (Page is null)
+        {
+            ReflowFilters(Bounds.Width);
+            return;
+        }
 
         if (LoadingPath(Page) is { } loadingPath)
         {
@@ -124,9 +132,33 @@ public sealed class PageTopBar : UserControl
         foreach (var control in CreateActions(Page))
         {
             control.DataContext = Page;
-            var host = Equals(control.Tag, "filter") ? _filters : _actions;
+            Panel host = Equals(control.Tag, "filter") ? _filters : _actions;
             host.Children.Add(control);
         }
+        ReflowFilters(Bounds.Width);
+    }
+
+    private void ReflowFilters(double width)
+    {
+        if (width <= 0) return;
+        const double horizontalPadding = 48;
+        var requiredWidth = horizontalPadding + _layout.ColumnSpacing * 3;
+        if (_filters.Children.Count > 0)
+        {
+            var unconstrained = new Size(double.PositiveInfinity, double.PositiveInfinity);
+            foreach (var control in _layout.Children)
+            {
+                control.Measure(unconstrained);
+                requiredWidth += control.DesiredSize.Width;
+            }
+        }
+        var separateRow = _filters.Children.Count > 0 && requiredWidth > width;
+        if ((Grid.GetRow(_filters) == 1) == separateRow) return;
+        Grid.SetRow(_filters, separateRow ? 1 : 0);
+        Grid.SetColumn(_filters, separateRow ? 0 : 1);
+        Grid.SetColumnSpan(_filters, separateRow ? 4 : 1);
+        _filters.HorizontalAlignment = separateRow ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        _layout.RowSpacing = separateRow ? 8 : 0;
     }
 
     private static string? LoadingPath(object page) => page switch

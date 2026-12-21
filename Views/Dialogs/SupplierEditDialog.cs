@@ -22,6 +22,8 @@ public sealed class SupplierEditDialog : Window
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = false;
+        this.BindResource(BackgroundProperty, "Card");
+        this.BindResource(ForegroundProperty, "Foreground");
 
         _name = new FormInput("Supplier name", "Required") { Text = supplier.Name };
         _contact = new FormInput("Contact person", "Optional") { Text = supplier.ContactPerson };

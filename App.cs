@@ -109,6 +109,7 @@ public class App : Application
         Brush("SidebarBorder", sidebarBorder); Brush("SidebarRing", primary); Brush("SidebarHeader", sidebarHeader);
         Brush("NavHover", navHover); Brush("NavSelected", navSelected);
         Brush("ErrorBorder", destructive); Brush("SuccessGreen", "#22C55E");
+        Brush("SuccessForeground", "#052E16");
         Brush("WarningYellow", "#EAB308"); Brush("DestructiveRed", destructive);
         Brush("GrayBlue", mutedForeground);
         return dictionary;
@@ -331,6 +332,9 @@ public class App : Application
 
         AddStyle(x => x.OfType<Button>().Class("danger").Class(":pressed").Template().OfType<ContentPresenter>(),
             new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent));
+
+        AddStyle(x => x.OfType<Button>().Class("icon-action").Class(":focus-visible").Template().OfType<ContentPresenter>(),
+            ResourceSetter(ContentPresenter.BackgroundProperty, "Accent"));
     }
 
     private void AddStyle(Func<Selector?, Selector> selector, params Setter[] setters)

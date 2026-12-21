@@ -13,6 +13,8 @@ using AvaloniaApp.ViewModels;
 using AvaloniaApp.Views.Dialogs;
 using AvaloniaApp.Views.UI;
 
+using Lucide.Avalonia;
+
 namespace AvaloniaApp.Views;
 
 public sealed class AdminCashierOperationsView : UserControl
@@ -511,11 +513,16 @@ public sealed class AdminCashierOperationsView : UserControl
 
     private static Control AdjustmentRow(CashierCashAdjustmentResponse adjustment)
     {
-        var approve = AdjustmentDecisionButton("Approve", ActionButtonVariant.Primary, adjustment, true);
-        var reject = AdjustmentDecisionButton("Reject", ActionButtonVariant.Danger, adjustment, false);
+        var approve = AdjustmentDecisionButton("Approve", LucideIconKind.Check, ActionButtonVariant.Ghost, adjustment, true);
+        var reject = AdjustmentDecisionButton("Reject", LucideIconKind.X, ActionButtonVariant.Danger, adjustment, false);
         approve.IsVisible = adjustment.Status == ApiCashAdjustmentStatus.Pending;
         reject.IsVisible = adjustment.Status == ApiCashAdjustmentStatus.Pending;
-        var correct = AncestorCommandButton("Correct decision", ActionButtonVariant.Secondary, "CorrectAdjustmentCommand", adjustment);
+        var correct = ActionButton.IconOnly("Correct adjustment decision", LucideIconKind.Pencil);
+        correct.CommandParameter = adjustment;
+        correct.Bind(Button.CommandProperty, new Binding("DataContext.CorrectAdjustmentCommand")
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(AdminCashierOperationsView) }
+        });
         correct.IsVisible = adjustment.Status != ApiCashAdjustmentStatus.Pending;
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { approve, reject, correct } };
         return RowCard(new StackPanel
@@ -873,19 +880,9 @@ public sealed class AdminCashierOperationsView : UserControl
         return button;
     }
 
-    private static ActionButton AncestorCommandButton(string text, ActionButtonVariant variant, string commandPath, object parameter)
+    private static ActionButton AdjustmentDecisionButton(string text, LucideIconKind icon, ActionButtonVariant variant, CashierCashAdjustmentResponse adjustment, bool approve)
     {
-        var button = new ActionButton(text, variant, ActionButtonSize.Sm) { CommandParameter = parameter };
-        button.Bind(Button.CommandProperty, new Binding($"DataContext.{commandPath}")
-        {
-            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(AdminCashierOperationsView) }
-        });
-        return button;
-    }
-
-    private static ActionButton AdjustmentDecisionButton(string text, ActionButtonVariant variant, CashierCashAdjustmentResponse adjustment, bool approve)
-    {
-        var button = new ActionButton(text, variant, ActionButtonSize.Sm);
+        var button = ActionButton.IconOnly($"{text} cash adjustment", icon, variant);
         button.Click += async (_, _) =>
         {
             var view = button.GetVisualAncestors().OfType<AdminCashierOperationsView>().FirstOrDefault();

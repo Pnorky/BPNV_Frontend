@@ -20,17 +20,18 @@ public sealed class StatusBadge : Border
     public StatusBadge()
     {
         CornerRadius = new CornerRadius(999);
-        Padding = new Thickness(12, 5);
+        Padding = new Thickness(8, 3);
         HorizontalAlignment = HorizontalAlignment.Left;
-        _dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
+        VerticalAlignment = VerticalAlignment.Center;
+        _dot = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
         _label = new TextBlock
         {
             FontSize = 11,
             FontWeight = FontWeight.SemiBold,
-            LetterSpacing = 0.5,
+            LetterSpacing = 0.2,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _dot, _label } };
+        Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _dot, _label } };
         UpdateAppearance();
         ActualThemeVariantChanged += (_, _) => UpdateAppearance();
     }
